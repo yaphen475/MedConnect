@@ -1,4 +1,4 @@
-from datetime import date, time, timedelta
+from datetime import time, timedelta
 from threading import Barrier, Thread
 
 from django.contrib.auth import get_user_model
@@ -13,9 +13,14 @@ from apps.patients.models import Patient
 
 User = get_user_model()
 
-# Monday 16 November 2026 — the practice is open.
-MONDAY = date(2026, 11, 16)
-SATURDAY = date(2026, 11, 21)
+def future_weekday(weekday):
+    today = timezone.localdate()
+    days_ahead = (weekday - today.weekday()) % 7
+    return today + timedelta(days=days_ahead or 7)
+
+
+MONDAY = future_weekday(0)
+SATURDAY = future_weekday(5)
 
 
 def open_day_from(day, direction):
