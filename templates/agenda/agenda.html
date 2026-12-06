@@ -58,7 +58,9 @@
                         </td>
                         {% if is_secretary %}
                             <td class="text-end">
-                                <a class="btn btn-sm btn-outline-light" href="{% url 'agenda:edit' appointment.pk %}"><i class="bi bi-pencil"></i></a>
+                                {% if appointment.is_editable %}
+                                    <a class="btn btn-sm btn-outline-light" href="{% url 'agenda:edit' appointment.pk %}"><i class="bi bi-pencil"></i></a>
+                                {% endif %}
                                 {% if appointment.status == 'CONFIRME' %}
                                     <form method="post" action="{% url 'agenda:cancel' appointment.pk %}" class="d-inline">
                                         {% csrf_token %}

@@ -1,11 +1,9 @@
 from datetime import date as date_type, timedelta
 
 from django.contrib import messages
-from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, OperationalError, transaction
 from django.db.models import Max
-from django.http import HttpResponseBadRequest
+from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.dateparse import parse_datetime
 from django.utils import timezone
@@ -13,7 +11,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_POST
 
 from apps.agenda import services
-from apps.agenda.forms import DirectAppointmentForm, EditAppointmentForm
+from apps.agenda.forms import DirectAppointmentForm
 from apps.agenda.models import Appointment
 from apps.core.permissions import role_required
 from apps.core.sse import streaming_response
@@ -189,49 +187,22 @@ def live_updates(request):
     return streaming_response(poll_appointments)
 
 
+def _transition_appointment(request, pk, status):
+    try:
+        return services.transition_appointment(pk, status, actor=request.user)
+    except Appointment.DoesNotExist as error:
+        raise Http404 from error
+    except ValidationError as error:
+        messages.error(request, error.messages[0])
+        return None
+
+
 @role_required(SECRETARY)
 @require_POST
 def confirm_request(request, pk):
     """US-07 / RG-01 / RG-04 / RG-05: only one confirmed appointment per slot."""
-    try:
-        with transaction.atomic():
-            get_user_model().objects.select_for_update().filter(
-                role=SECRETARY
-            ).order_by("pk").first()
-            appointment = get_object_or_404(
-                Appointment.objects.select_for_update().select_related(
-                    "patient"
-                ),
-                pk=pk,
-            )
-            if appointment.status != Appointment.Status.PENDING:
-                raise ValidationError(
-                    _("This request has already been processed.")
-                )
-            error = services.slot_validation_error(
-                appointment.date,
-                appointment.start_time,
-                appointment.duration_minutes,
-                exclude_pk=appointment.pk,
-                lock=True,
-            )
-            if error:
-                raise ValidationError(_(error))
-            appointment.status = Appointment.Status.CONFIRMED
-            appointment.processed_by = request.user
-            appointment.save(
-                update_fields=["status", "processed_by", "updated_at"]
-            )
-    except ValidationError as error:
-        messages.error(request, error.messages[0])
-    except (IntegrityError, OperationalError):
-        messages.error(
-            request,
-            _(
-                "The appointment could not be confirmed because the schedule changed."
-            ),
-        )
-    else:
+    appointment = _transition_appointment(request, pk, Appointment.Status.CONFIRMED)
+    if appointment is not None:
         messages.success(
             request,
             _(
@@ -250,17 +221,25 @@ def confirm_request(request, pk):
 @role_required(SECRETARY)
 @require_POST
 def refuse_request(request, pk):
-    appointment = get_object_or_404(Appointment, pk=pk)
-    if appointment.status != Appointment.Status.PENDING:
-        messages.error(
-            request, _("This request has already been processed.")
-        )
-        return redirect("agenda:requests")
-    appointment.status = Appointment.Status.REFUSED
-    appointment.processed_by = request.user
-    appointment.save(update_fields=["status", "processed_by", "updated_at"])
-    messages.info(request, _("Request refused. The slot stays available."))
+    appointment = _transition_appointment(request, pk, Appointment.Status.REFUSED)
+    if appointment is not None:
+        messages.info(request, _("Request refused. The slot stays available."))
     return redirect("agenda:requests")
+
+
+def _save_appointment_form(form, user, pk=None):
+    if not form.is_valid():
+        if pk is not None:
+            get_object_or_404(Appointment, pk=pk)
+        return False
+    try:
+        services.save_appointment(actor=user, pk=pk, **form.cleaned_data)
+    except Appointment.DoesNotExist as error:
+        raise Http404 from error
+    except ValidationError as error:
+        form.add_error(None, error)
+        return False
+    return True
 
 
 @role_required(SECRETARY)
@@ -268,21 +247,9 @@ def agenda_create(request):
     """US-08: the secretary can add an appointment directly (confirmed)."""
     if request.method == "POST":
         form = DirectAppointmentForm(request.POST)
-        if form.is_valid():
-            appointment = form.save(commit=False)
-            appointment.status = Appointment.Status.CONFIRMED
-            appointment.processed_by = request.user
-            try:
-                with transaction.atomic():
-                    appointment.save()
-            except (IntegrityError, OperationalError):
-                form.add_error(
-                    None,
-                    _("The appointment could not be saved because the schedule changed."),
-                )
-            else:
-                messages.success(request, _("Appointment added to the agenda."))
-                return redirect("agenda:view")
+        if _save_appointment_form(form, request.user):
+            messages.success(request, _("Appointment added to the agenda."))
+            return redirect("agenda:view")
     else:
         form = DirectAppointmentForm(initial={"date": _selected_date(request)})
     return render(
@@ -298,31 +265,21 @@ def agenda_create(request):
 
 @role_required(SECRETARY)
 def agenda_edit(request, pk):
-    appointment = get_object_or_404(Appointment, pk=pk)
     if request.method == "POST":
-        form = EditAppointmentForm(request.POST, instance=appointment)
-        if form.is_valid():
-            try:
-                with transaction.atomic():
-                    form.save()
-            except (IntegrityError, OperationalError):
-                form.add_error(
-                    None,
-                    _("The appointment could not be saved because the schedule changed."),
-                )
-            else:
-                messages.success(request, _("Appointment updated."))
-                return redirect("agenda:view")
+        form = DirectAppointmentForm(request.POST)
+        if _save_appointment_form(form, request.user, pk):
+            messages.success(request, _("Appointment updated."))
+            return redirect("agenda:view")
     else:
-        form = EditAppointmentForm(instance=appointment)
+        appointment = get_object_or_404(Appointment, pk=pk)
+        form = DirectAppointmentForm(instance=appointment)
     return render(
         request,
         "agenda/appointment_form.html",
         {
             "form": form,
             "title": _("Edit appointment #%(pk)s")
-            % {"pk": appointment.pk},
-            "appointment": appointment,
+            % {"pk": pk},
             "section": "agenda",
         },
     )
@@ -331,18 +288,11 @@ def agenda_edit(request, pk):
 @role_required(SECRETARY)
 @require_POST
 def agenda_cancel(request, pk):
-    appointment = get_object_or_404(Appointment, pk=pk)
-    if appointment.status != Appointment.Status.CONFIRMED:
-        messages.error(
-            request, _("Only a confirmed appointment can be cancelled.")
+    appointment = _transition_appointment(request, pk, Appointment.Status.CANCELLED)
+    if appointment is not None:
+        messages.info(
+            request, _("Appointment cancelled, the slot is available again.")
         )
-        return redirect("agenda:view")
-    appointment.status = Appointment.Status.CANCELLED
-    appointment.processed_by = request.user
-    appointment.save(update_fields=["status", "processed_by", "updated_at"])
-    messages.info(
-        request, _("Appointment cancelled, the slot is available again.")
-    )
     return redirect("agenda:view")
 
 

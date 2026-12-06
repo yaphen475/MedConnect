@@ -1,8 +1,18 @@
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import time, timedelta
-from threading import Barrier, Thread
+from threading import Event, current_thread
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError, close_old_connections, transaction
+from django.contrib.messages import get_messages
+from django.db import (
+    IntegrityError,
+    OperationalError,
+    connection,
+    connections,
+    transaction,
+)
 from django.test import Client, TestCase, TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -438,6 +448,102 @@ class AgendaTests(TestCase):
         appointment.refresh_from_db()
         self.assertEqual(appointment.start_time, time(10, 0))
 
+    def test_confirmed_appointments_can_be_adjacent(self):
+        appointment = self._pending("09:00")
+        appointment.duration_minutes = 60
+        appointment.save(update_fields=["duration_minutes"])
+        self.client.force_login(self.secretary)
+
+        self.client.post(reverse("agenda:confirm", args=[appointment.pk]))
+        response = self.client.post(
+            reverse("agenda:create"),
+            {
+                "patient": self.file_b.pk,
+                "date": MONDAY.isoformat(),
+                "start_time": "10:00",
+            },
+        )
+
+        self.assertRedirects(response, reverse("agenda:view"))
+        confirmed = Appointment.objects.filter(status=Appointment.Status.CONFIRMED)
+        self.assertEqual(
+            list(confirmed.values_list("start_time", flat=True)), [time(9), time(10)]
+        )
+
+    def test_invalid_transitions_leave_existing_state_untouched(self):
+        status = Appointment.Status
+        allowed = {
+            "confirm": status.PENDING,
+            "refuse": status.PENDING,
+            "cancel": status.CONFIRMED,
+        }
+        self.client.force_login(self.secretary)
+
+        for current_status in status:
+            appointment = Appointment.objects.create(
+                patient=self.file_a,
+                date=MONDAY,
+                start_time=time(10),
+                status=current_status,
+            )
+            updated_at = appointment.updated_at
+            for action, required_status in allowed.items():
+                if current_status == required_status:
+                    continue
+                with self.subTest(status=current_status, action=action):
+                    response = self.client.post(
+                        reverse(f"agenda:{action}", args=[appointment.pk])
+                    )
+                    self.assertEqual(response.status_code, 302)
+                    messages = list(get_messages(response.wsgi_request))
+                    self.assertEqual(messages[-1].tags, "error")
+                    appointment.refresh_from_db()
+                    self.assertEqual(appointment.status, current_status)
+                    self.assertIsNone(appointment.processed_by_id)
+                    self.assertEqual(appointment.updated_at, updated_at)
+
+    def test_french_overlap_error_on_direct_create(self):
+        Appointment.objects.create(
+            patient=self.file_a,
+            date=MONDAY,
+            start_time=time(9),
+            duration_minutes=60,
+            status=Appointment.Status.CONFIRMED,
+        )
+        self.client.force_login(self.secretary)
+        response = self.client.post(
+            reverse("agenda:create"),
+            {
+                "patient": self.file_b.pk,
+                "date": MONDAY.isoformat(),
+                "start_time": "09:30",
+            },
+            HTTP_ACCEPT_LANGUAGE="fr",
+        )
+        self.assertContains(
+            response, "Ce créneau chevauche un rendez-vous déjà confirmé."
+        )
+
+    def test_unrelated_database_errors_are_not_reported_as_schedule_conflicts(self):
+        self.client.force_login(self.secretary)
+        for error in (
+            OperationalError("unrelated failure"), IntegrityError("constraint failure")
+        ):
+            with self.subTest(error=type(error).__name__):
+                with patch.object(
+                    services, "_validate_appointment_slot", side_effect=error
+                ):
+                    with self.assertRaises(type(error)):
+                        self.client.post(
+                            reverse("agenda:create"),
+                            {
+                                "patient": self.file_a.pk,
+                                "date": MONDAY.isoformat(),
+                                "start_time": "15:00",
+                            },
+                        )
+                self.assertFalse(Appointment.objects.exists())
+
     def test_zero_duration_is_rejected_by_the_database(self):
         with self.assertRaises(IntegrityError):
             with transaction.atomic():
@@ -508,7 +614,7 @@ class AgendaTests(TestCase):
         self.assertEqual(response.status_code, 200)
 
 
-class ConcurrentConfirmationTests(TransactionTestCase):
+class ConcurrentAppointmentTests(TransactionTestCase):
     def setUp(self):
         self.secretary = User.objects.create_user(
             username="concurrent_sec",
@@ -535,52 +641,155 @@ class ConcurrentConfirmationTests(TransactionTestCase):
             first_name="Concurrent",
             last_name="Two",
         )
+        self.day = open_day_from(timezone.localdate(), 1)
+        self.first_client = Client()
+        self.second_client = Client()
+        self.first_client.force_login(self.secretary)
+        self.second_client.force_login(self.secretary)
+
+    def _create_or_edit(self, patient, start_time, appointment=None):
+        url = (
+            reverse("agenda:edit", args=[appointment.pk])
+            if appointment
+            else reverse("agenda:create")
+        )
+        return url, {
+            "patient": patient.pk,
+            "date": self.day.isoformat(),
+            "start_time": start_time,
+        }
+
+    def _assert_error(self, response, error):
+        if response.status_code == 302:
+            messages = list(get_messages(response.wsgi_request))
+            self.assertEqual(messages[-1].tags, "error")
+            self.assertIn(error, messages[-1].message)
+        else:
+            self.assertContains(response, error)
+
+    def _race(self, first, second, conflict, language="en"):
+        locked = Event()
+        release = Event()
+        test_thread = current_thread()
+        serialized_write = services._serialized_schedule_write
+
+        @contextmanager
+        def pause_first_writer():
+            with serialized_write():
+                if current_thread() is not test_thread:
+                    locked.set()
+                    if not release.wait(5):
+                        raise TimeoutError("The competing request did not finish.")
+                yield
+
+        def post_first():
+            try:
+                return self.first_client.post(*first)
+            finally:
+                connections.close_all()
+
+        with patch.object(services, "_serialized_schedule_write", pause_first_writer):
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                future = pool.submit(post_first)
+                try:
+                    self.assertTrue(
+                        locked.wait(5), "The first write lock was not acquired."
+                    )
+                    with connection.cursor() as cursor:
+                        cursor.execute("PRAGMA busy_timeout")
+                        previous_timeout = cursor.fetchone()[0]
+                        cursor.execute("PRAGMA busy_timeout = 0")
+                    try:
+                        blocked = self.second_client.post(
+                            *second, HTTP_ACCEPT_LANGUAGE=language
+                        )
+                    finally:
+                        with connection.cursor() as cursor:
+                            cursor.execute(f"PRAGMA busy_timeout = {previous_timeout}")
+                finally:
+                    release.set()
+                self.assertEqual(future.result(timeout=5).status_code, 302)
+
+        busy_message = {
+            "en": "The appointment could not be saved because the schedule changed.",
+            "fr": "Le rendez-vous n’a pas pu être enregistré, car le planning a changé.",
+        }
+        self._assert_error(blocked, busy_message[language])
+        self._assert_error(self.second_client.post(*second), conflict)
+
+    def test_concurrent_creates_keep_one_booking(self):
+        self._race(
+            self._create_or_edit(self.first_patient, "09:00"),
+            self._create_or_edit(self.second_patient, "09:00"),
+            "overlaps an already confirmed appointment",
+            language="fr",
+        )
+        self.assertEqual(Appointment.objects.get().patient, self.first_patient)
+
+    def test_concurrent_create_and_confirm_cannot_overlap(self):
+        pending = Appointment.objects.create(
+            patient=self.first_patient,
+            date=self.day,
+            start_time=time(9),
+            duration_minutes=60,
+        )
+        self._race(
+            self._create_or_edit(self.second_patient, "09:30"),
+            (reverse("agenda:confirm", args=[pending.pk]), {}),
+            "overlaps an already confirmed appointment",
+        )
+        pending.refresh_from_db()
+        self.assertEqual(pending.status, Appointment.Status.PENDING)
+        self.assertEqual(
+            Appointment.objects.get(status=Appointment.Status.CONFIRMED).start_time,
+            time(9, 30),
+        )
+
+    def test_concurrent_edit_cannot_restore_cancelled_booking(self):
+        booking = Appointment.objects.create(
+            patient=self.first_patient,
+            date=self.day,
+            start_time=time(9),
+            status=Appointment.Status.CONFIRMED,
+        )
+        self._race(
+            (reverse("agenda:cancel", args=[booking.pk]), {}),
+            self._create_or_edit(self.first_patient, "09:30", appointment=booking),
+            "Only pending or confirmed appointments can be edited.",
+        )
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, Appointment.Status.CANCELLED)
+        self.assertEqual(booking.start_time, time(9))
+
+    def test_concurrent_confirm_and_refuse_process_request_once(self):
+        pending = Appointment.objects.create(
+            patient=self.first_patient, date=self.day, start_time=time(9)
+        )
+        self._race(
+            (reverse("agenda:refuse", args=[pending.pk]), {}),
+            (reverse("agenda:confirm", args=[pending.pk]), {}),
+            "This request has already been processed.",
+        )
+        pending.refresh_from_db()
+        self.assertEqual(pending.status, Appointment.Status.REFUSED)
+        self.assertEqual(pending.processed_by, self.secretary)
 
     def test_concurrent_overlapping_confirmations_keep_one_slot(self):
-        day = open_day_from(timezone.localdate(), 1)
         first = Appointment.objects.create(
             patient=self.first_patient,
-            date=day,
-            start_time="09:00",
+            date=self.day,
+            start_time=time(9),
             duration_minutes=60,
-            status=Appointment.Status.PENDING,
         )
         second = Appointment.objects.create(
-            patient=self.second_patient,
-            date=day,
-            start_time="09:30",
-            status=Appointment.Status.PENDING,
+            patient=self.second_patient, date=self.day, start_time=time(9, 30)
         )
-        clients = (Client(), Client())
-        for client in clients:
-            client.force_login(self.secretary)
-        barrier = Barrier(2)
-        errors = []
-
-        def confirm(client, appointment_pk):
-            close_old_connections()
-            try:
-                barrier.wait()
-                client.post(reverse("agenda:confirm", args=[appointment_pk]))
-            except Exception as error:
-                errors.append(error)
-            finally:
-                close_old_connections()
-
-        threads = (
-            Thread(target=confirm, args=(clients[0], first.pk)),
-            Thread(target=confirm, args=(clients[1], second.pk)),
+        self._race(
+            (reverse("agenda:confirm", args=[first.pk]), {}),
+            (reverse("agenda:confirm", args=[second.pk]), {}),
+            "overlaps an already confirmed appointment",
         )
-        for thread in threads:
-            thread.start()
-        for thread in threads:
-            thread.join()
-
-        self.assertEqual(errors, [])
         self.assertEqual(
-            Appointment.objects.filter(
-                date=day,
-                status=Appointment.Status.CONFIRMED,
-            ).count(),
-            1,
+            Appointment.objects.get(status=Appointment.Status.CONFIRMED).pk,
+            first.pk,
         )

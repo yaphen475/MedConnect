@@ -76,3 +76,7 @@ class Appointment(models.Model):
     @property
     def is_confirmed(self):
         return self.status == self.Status.CONFIRMED
+
+    @property
+    def is_editable(self):
+        return self.is_pending or self.is_confirmed

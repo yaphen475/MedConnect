@@ -1,6 +1,12 @@
+from contextlib import contextmanager
 from datetime import date as date_type, datetime, time, timedelta
+from sqlite3 import SQLITE_BUSY, SQLITE_LOCKED
 
+from django.core.exceptions import ValidationError
+from django.db import OperationalError, transaction
+from django.db.models import F
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from apps.agenda.models import Appointment
 
@@ -8,6 +14,81 @@ OPENING_TIME = time(9, 0)
 CLOSING_TIME = time(17, 0)
 SLOT_MINUTES = 30
 OPEN_WEEKDAYS = (0, 1, 2, 3, 4)
+
+
+@contextmanager
+def _serialized_schedule_write():
+    try:
+        with transaction.atomic():
+            Appointment.objects.filter(pk__isnull=True).update(status=F("status"))
+            yield
+    except OperationalError as error:
+        code = getattr(error.__cause__, "sqlite_errorcode", None)
+        if code is None or (code & 0xFF) not in (SQLITE_BUSY, SQLITE_LOCKED):
+            raise
+        raise ValidationError(
+            _("The appointment could not be saved because the schedule changed.")
+        ) from error
+
+
+def save_appointment(*, patient, date, start_time, motif, actor, pk=None):
+    with _serialized_schedule_write():
+        if pk is None:
+            appointment = Appointment(
+                status=Appointment.Status.CONFIRMED, processed_by=actor
+            )
+        else:
+            appointment = Appointment.objects.get(pk=pk)
+            if not appointment.is_editable:
+                raise ValidationError(
+                    _("Only pending or confirmed appointments can be edited.")
+                )
+
+        appointment.patient = patient
+        appointment.date = date
+        appointment.start_time = start_time
+        appointment.motif = motif
+        _validate_appointment_slot(appointment)
+
+        if pk is None:
+            appointment.save()
+        else:
+            appointment.save(
+                update_fields=["patient", "date", "start_time", "motif", "updated_at"]
+            )
+
+
+def transition_appointment(pk, status, *, actor):
+    if status == Appointment.Status.CANCELLED:
+        required_status = Appointment.Status.CONFIRMED
+        error = _("Only a confirmed appointment can be cancelled.")
+    elif status in (Appointment.Status.CONFIRMED, Appointment.Status.REFUSED):
+        required_status = Appointment.Status.PENDING
+        error = _("This request has already been processed.")
+    else:
+        raise ValueError(f"Unsupported appointment transition: {status}")
+
+    with _serialized_schedule_write():
+        appointment = Appointment.objects.select_related("patient").get(pk=pk)
+        if appointment.status != required_status:
+            raise ValidationError(error)
+        if status == Appointment.Status.CONFIRMED:
+            _validate_appointment_slot(appointment)
+        appointment.status = status
+        appointment.processed_by = actor
+        appointment.save(update_fields=["status", "processed_by", "updated_at"])
+        return appointment
+
+
+def _validate_appointment_slot(appointment):
+    error = slot_validation_error(
+        appointment.date,
+        appointment.start_time,
+        appointment.duration_minutes,
+        exclude_pk=appointment.pk,
+    )
+    if error:
+        raise ValidationError(error)
 
 
 def practice_slots(day: date_type):
@@ -68,15 +149,8 @@ def slot_validation_error(
     start_time,
     duration_minutes,
     exclude_pk=None,
-    lock=False,
 ):
-    appointments = list(
-        _confirmed_appointments(
-            day,
-            exclude_pk=exclude_pk,
-            lock=lock,
-        )
-    )
+    appointments = list(_confirmed_appointments(day, exclude_pk=exclude_pk))
     return _slot_error(
         day,
         start_time,
@@ -85,15 +159,13 @@ def slot_validation_error(
     )
 
 
-def _confirmed_appointments(day, exclude_pk=None, lock=False):
+def _confirmed_appointments(day, exclude_pk=None):
     queryset = Appointment.objects.filter(
         date=day,
         status=Appointment.Status.CONFIRMED,
     )
     if exclude_pk:
         queryset = queryset.exclude(pk=exclude_pk)
-    if lock:
-        queryset = queryset.select_for_update()
     return queryset.only("date", "start_time", "duration_minutes")
 
 
@@ -104,9 +176,9 @@ def _slot_error(
     appointments,
 ):
     if duration_minutes is None or duration_minutes <= 0:
-        return "Appointment duration must be greater than zero."
+        return _("Appointment duration must be greater than zero.")
     if day.weekday() not in OPEN_WEEKDAYS:
-        return "This time is outside the practice opening hours."
+        return _("This time is outside the practice opening hours.")
 
     candidate_start = datetime.combine(day, start_time)
     opening = datetime.combine(day, OPENING_TIME)
@@ -115,13 +187,13 @@ def _slot_error(
     slot_seconds = SLOT_MINUTES * 60
 
     if candidate_start < opening or candidate_end > closing:
-        return "This time is outside the practice opening hours."
+        return _("This time is outside the practice opening hours.")
     if (candidate_start - opening).total_seconds() % slot_seconds:
-        return "This time is outside the practice opening hours."
+        return _("This time is outside the practice opening hours.")
     if _is_past(day, start_time):
-        return "Appointments cannot be scheduled in the past."
+        return _("Appointments cannot be scheduled in the past.")
     if _overlaps(appointments, day, start_time, duration_minutes):
-        return (
+        return _(
             "This slot already hosts a confirmed appointment or overlaps "
             "an already confirmed appointment."
         )

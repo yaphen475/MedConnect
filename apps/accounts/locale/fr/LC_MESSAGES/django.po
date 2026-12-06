@@ -145,6 +145,21 @@ msgstr "Demande envoyée pour le %(date)s à %(time)s — en attente de la secr�
 msgid "This request has already been processed."
 msgstr "Cette demande a déjà été traitée."
 
+msgid "The appointment could not be saved because the schedule changed."
+msgstr "Le rendez-vous n’a pas pu être enregistré, car le planning a changé."
+
+msgid "Only pending or confirmed appointments can be edited."
+msgstr "Seuls les rendez-vous en attente ou confirmés peuvent être modifiés."
+
+msgid "Appointment duration must be greater than zero."
+msgstr "La durée du rendez-vous doit être supérieure à zéro."
+
+msgid "Appointments cannot be scheduled in the past."
+msgstr "Un rendez-vous ne peut pas être planifié dans le passé."
+
+msgid "This slot already hosts a confirmed appointment or overlaps an already confirmed appointment."
+msgstr "Ce créneau chevauche un rendez-vous déjà confirmé."
+
 #: .\apps\agenda\views.py:163
 msgid "Impossible: another appointment already confirmed on this slot."
 msgstr "Impossible : un autre rendez-vous est déjà confirmé sur ce créneau."
