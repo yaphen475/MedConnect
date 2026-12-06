@@ -30,15 +30,19 @@ class PatientForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if self.instance.pk is None:
+            account = self.fields["user"]
+            account.queryset = User.objects.filter(
+                role=User.Role.PATIENT, patient_profile__isnull=True
+            )
+            account.required = False
+            account.empty_label = _("— No account yet —")
+            account.label = _("Account")
+        else:
+            self.fields.pop("user")
         for name, field in self.fields.items():
             css = "form-select" if name == "user" else "form-control"
             field.widget.attrs.setdefault("class", css)
-        self.fields["user"].queryset = User.objects.filter(
-            role=User.Role.PATIENT
-        )
-        self.fields["user"].required = False
-        self.fields["user"].empty_label = _("— No account yet —")
-        self.fields["user"].label = _("Account")
         self.fields["first_name"].label = _("First name")
         self.fields["last_name"].label = _("Last name")
         self.fields["birth_date"].label = _("Birth date")

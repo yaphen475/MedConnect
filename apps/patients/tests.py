@@ -1,7 +1,12 @@
+from datetime import time
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
+from apps.agenda.models import Appointment
+from apps.dossiers.models import MedicalReport, Prescription
 from apps.patients.models import Patient
 
 User = get_user_model()
@@ -171,6 +176,129 @@ class PatientPermissionTests(TestCase):
         self.client.force_login(self.patient_a)
         response = self.client.get(reverse("patients:create"))
         self.assertEqual(response.status_code, 403)
+
+    def test_edit_form_omits_account_in_both_languages(self):
+        url = reverse("patients:edit", args=[self.file_a.pk])
+        for editor in (self.doctor, self.secretary):
+            self.client.force_login(editor)
+            for language in ("en", "fr"):
+                with self.subTest(role=editor.role, language=language):
+                    response = self.client.get(url, HTTP_ACCEPT_LANGUAGE=language)
+                    self.assertContains(response, 'name="first_name"')
+                    self.assertEqual(response["Content-Language"], language)
+                    self.assertNotContains(response, 'name="user"')
+
+    def test_edit_cannot_reassign_or_remove_account_access(self):
+        other_account = User.objects.create_user(
+            username="unassigned", role=User.Role.PATIENT
+        )
+        day = timezone.localdate()
+        report = MedicalReport.objects.create(
+            patient=self.file_a,
+            consultation_date=day,
+            title="Ownership test report",
+            author=self.doctor,
+        )
+        prescription = Prescription.objects.create(
+            patient=self.file_a,
+            issued_date=day,
+            title="Ownership test prescription",
+            author=self.doctor,
+        )
+        appointment = Appointment.objects.create(
+            patient=self.file_a,
+            date=day,
+            start_time=time(10),
+            status=Appointment.Status.CONFIRMED,
+            motif="Ownership test appointment",
+        )
+        edit_url = reverse("patients:edit", args=[self.file_a.pk])
+        detail_url = reverse("patients:detail", args=[self.file_a.pk])
+        protected_pages = (
+            (reverse("dossiers:reports"), report.title),
+            (reverse("dossiers:prescriptions"), prescription.title),
+            (reverse("agenda:my"), appointment.motif),
+        )
+
+        account_payloads = ({"user": other_account.pk}, {"user": ""}, {})
+        for editor in (self.doctor, self.secretary):
+            for index, account_payload in enumerate(account_payloads):
+                with self.subTest(role=editor.role, account=account_payload):
+                    self.client.force_login(editor)
+                    phone = f"06000000{editor.pk}{index}"
+                    response = self.client.post(
+                        edit_url,
+                        {
+                            "first_name": self.file_a.first_name,
+                            "last_name": self.file_a.last_name,
+                            "phone": phone,
+                            "medical_notes": SECRET_MEDICAL,
+                            **account_payload,
+                        },
+                    )
+                    self.assertRedirects(response, detail_url)
+                    self.file_a.refresh_from_db()
+                    self.assertEqual(self.file_a.user_id, self.patient_a.pk)
+                    self.assertEqual(self.file_a.phone, phone)
+
+                    self.client.force_login(other_account)
+                    self.assertEqual(
+                        self.client.get(detail_url).status_code, 403
+                    )
+                    for url, text in protected_pages:
+                        self.assertNotContains(self.client.get(url), text)
+
+                    self.client.force_login(self.patient_a)
+                    self.assertContains(self.client.get(detail_url), "Alice")
+                    for url, text in protected_pages:
+                        self.assertContains(self.client.get(url), text)
+
+    def test_edit_cannot_link_an_existing_unlinked_file(self):
+        patient = Patient.objects.create(first_name="Charlie", last_name="Chevalier")
+        account = User.objects.create_user(
+            username="unassigned", role=User.Role.PATIENT
+        )
+        for editor in (self.doctor, self.secretary):
+            with self.subTest(role=editor.role):
+                self.client.force_login(editor)
+                response = self.client.post(
+                    reverse("patients:edit", args=[patient.pk]),
+                    {
+                        "first_name": patient.first_name,
+                        "last_name": patient.last_name,
+                        "user": account.pk,
+                    },
+                )
+                self.assertRedirects(
+                    response, reverse("patients:detail", args=[patient.pk])
+                )
+                patient.refresh_from_db()
+                self.assertIsNone(patient.user_id)
+
+    def test_create_can_link_only_an_unassigned_patient_account(self):
+        url = reverse("patients:create")
+        for editor in (self.doctor, self.secretary):
+            with self.subTest(role=editor.role):
+                self.client.force_login(editor)
+                account = User.objects.create_user(
+                    username=f"{editor.username}_new_patient", role=User.Role.PATIENT
+                )
+                fields = {
+                    "first_name": "Charlie",
+                    "last_name": "Chevalier",
+                }
+                for unavailable in (self.patient_a, self.admin):
+                    response = self.client.post(
+                        url, {**fields, "user": unavailable.pk}
+                    )
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIn("user", response.context["form"].errors)
+
+                response = self.client.post(url, {**fields, "user": account.pk})
+                patient = Patient.objects.get(user=account)
+                self.assertRedirects(
+                    response, reverse("patients:detail", args=[patient.pk])
+                )
 
     def test_secretary_never_sees_nor_writes_the_ssn(self):
         """RG-08: data not needed at the reception desk are masked."""
