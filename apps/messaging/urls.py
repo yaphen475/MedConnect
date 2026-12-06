@@ -12,6 +12,7 @@ urlpatterns = [
         views.thread_events,
         name="thread_events",
     ),
+    path("thread/<int:pk>/read/", views.thread_acknowledge, name="thread_acknowledge"),
     path("thread/<int:pk>/", views.thread, name="thread"),
     path("start/<int:pk>/", views.start_with, name="start"),
 ]

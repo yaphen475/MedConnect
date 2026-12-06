@@ -1,9 +1,10 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.http import HttpResponseBadRequest
+from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_GET, require_POST
 
 from apps.accounts.models import User
@@ -16,6 +17,7 @@ DOCTOR = "DOCTOR"
 SECRETARY = "SECRETARY"
 PATIENT = "PATIENT"
 STAFF_ROLES = (DOCTOR, SECRETARY, PATIENT)
+READ_BATCH_LIMIT = 100
 
 
 @role_required(*STAFF_ROLES)
@@ -53,12 +55,6 @@ def thread(request, pk):
             conversation.save(update_fields=["updated_at"])
             return redirect("messaging:thread", pk=conversation.pk)
         messages.error(request, _("The message cannot be empty."))
-
-    # Mark the messages received as read.
-    Message.objects.filter(
-        conversation=conversation,
-        read_at__isnull=True,
-    ).exclude(sender=request.user).update(read_at=timezone.now())
 
     conversation_messages = conversation.messages.select_related("sender")
     last_message_id = (
@@ -109,12 +105,6 @@ def thread_events(request, pk):
         if not new_messages:
             return []
 
-        message_ids = [message.pk for message in new_messages]
-        visible_messages.filter(
-            pk__in=message_ids,
-            read_at__isnull=True,
-        ).exclude(sender_id=viewer_id).update(read_at=timezone.now())
-
         events = []
         for message in new_messages:
             cursor = message.pk
@@ -138,6 +128,36 @@ def thread_events(request, pk):
     return streaming_response(
         request, poll_messages, can_access=conversation.is_participant
     )
+
+
+@role_required(*STAFF_ROLES)
+@require_POST
+@csrf_protect
+def thread_acknowledge(request, pk):
+    conversation = get_object_or_404(Conversation, pk=pk)
+    if not request.user.is_active or not conversation.is_participant(request.user):
+        raise PermissionDenied
+
+    raw_ids = request.POST.getlist("message_ids")
+    if not 1 <= len(raw_ids) <= READ_BATCH_LIMIT:
+        return HttpResponseBadRequest()
+    try:
+        message_ids = {int(value) for value in raw_ids}
+    except ValueError:
+        return HttpResponseBadRequest()
+    if any(not 0 < message_id <= 2**63 - 1 for message_id in message_ids):
+        return HttpResponseBadRequest()
+
+    acknowledged = conversation.messages.filter(pk__in=message_ids)
+    if acknowledged.count() != len(message_ids):
+        return HttpResponseBadRequest()
+    acknowledged.filter(
+        read_at__isnull=True,
+        conversation__participants__pk=request.user.pk,
+        conversation__participants__is_active=True,
+        conversation__participants__role__in=STAFF_ROLES,
+    ).exclude(sender_id=request.user.pk).update(read_at=timezone.now())
+    return HttpResponse(status=204)
 
 
 @role_required(*STAFF_ROLES)
