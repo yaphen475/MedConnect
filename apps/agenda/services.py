@@ -45,7 +45,10 @@ def save_appointment(*, patient, date, start_time, actor, pk=None):
                 )
             if (
                 appointment.patient_id != patient.pk
-                and Appointment.objects.filter(pk=pk).exclude(motif="").exists()
+                and (
+                    appointment.requested_by_id is not None
+                    or Appointment.objects.filter(pk=pk).exclude(motif="").exists()
+                )
             ):
                 raise ValidationError(
                     _("The patient cannot be changed for this appointment.")

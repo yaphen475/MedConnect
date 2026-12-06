@@ -785,9 +785,98 @@ class AgendaTests(TestCase):
         self.client.force_login(self.patient_b)
         self.assertNotContains(self.client.get(reverse("agenda:my")), appointment.motif)
 
-    def test_secretary_can_change_patient_for_an_appointment_without_a_note(self):
+    def test_secretary_cannot_reassign_a_patient_request_with_a_blank_note(self):
+        for start_time, status, language, message in (
+            (
+                "10:30",
+                Appointment.Status.PENDING,
+                "en",
+                "The patient cannot be changed for this appointment.",
+            ),
+            (
+                "11:30",
+                Appointment.Status.CONFIRMED,
+                "fr",
+                "Le patient ne peut pas être modifié pour ce rendez-vous.",
+            ),
+        ):
+            with self.subTest(status=status):
+                self.client.force_login(self.patient_a)
+                response = self.client.post(
+                    reverse("agenda:slot_request"),
+                    {"date": MONDAY.isoformat(), "start_time": start_time, "motif": ""},
+                )
+                self.assertRedirects(response, reverse("agenda:my"))
+                appointment = Appointment.objects.get(start_time=start_time)
+                self.client.force_login(self.secretary)
+                if status == Appointment.Status.CONFIRMED:
+                    self.client.post(reverse("agenda:confirm", args=[appointment.pk]))
+                    appointment.refresh_from_db()
+                self.assertEqual(appointment.status, status)
+                previous_update = appointment.updated_at
+
+                response = self.client.post(
+                    reverse("agenda:edit", args=[appointment.pk]),
+                    {
+                        "patient": self.file_b.pk,
+                        "date": (MONDAY + timedelta(days=1)).isoformat(),
+                        "start_time": "12:00",
+                        "requested_by": "",
+                        "motif": "",
+                    },
+                    HTTP_ACCEPT_LANGUAGE=language,
+                )
+                self.assertContains(response, message)
+                appointment.refresh_from_db()
+                self.assertEqual(appointment.patient_id, self.file_a.pk)
+                self.assertEqual(appointment.requested_by_id, self.patient_a.pk)
+                self.assertEqual(appointment.motif, "")
+                self.assertEqual(appointment.status, status)
+                self.assertEqual(appointment.date, MONDAY)
+                self.assertEqual(appointment.start_time, time.fromisoformat(start_time))
+                self.assertEqual(appointment.updated_at, previous_update)
+
+                self.client.force_login(self.patient_a)
+                response = self.client.get(reverse("agenda:my"))
+                self.assertIn(appointment, response.context["appointments"])
+                self.client.force_login(self.patient_b)
+                response = self.client.get(reverse("agenda:my"))
+                self.assertNotIn(appointment, response.context["appointments"])
+
+    def test_patient_request_remains_protected_after_requester_role_changes(self):
         appointment = self._pending()
+        appointment.requested_by = self.patient_a
+        appointment.save(update_fields=["requested_by"])
+        User.objects.filter(pk=self.patient_a.pk).update(role=User.Role.DOCTOR)
         self.client.force_login(self.secretary)
+
+        response = self.client.post(
+            reverse("agenda:edit", args=[appointment.pk]),
+            {
+                "patient": self.file_b.pk,
+                "date": MONDAY.isoformat(),
+                "start_time": "11:00",
+            },
+        )
+        self.assertContains(
+            response, "The patient cannot be changed for this appointment."
+        )
+        appointment.refresh_from_db()
+        self.assertEqual(appointment.patient_id, self.file_a.pk)
+        self.assertEqual(appointment.requested_by_id, self.patient_a.pk)
+
+    def test_secretary_can_reassign_a_staff_created_appointment_without_a_note(self):
+        self.client.force_login(self.secretary)
+        response = self.client.post(
+            reverse("agenda:create"),
+            {
+                "patient": self.file_a.pk,
+                "date": MONDAY.isoformat(),
+                "start_time": "10:30",
+            },
+        )
+        self.assertRedirects(response, reverse("agenda:view"))
+        appointment = Appointment.objects.get()
         response = self.client.post(
             reverse("agenda:edit", args=[appointment.pk]),
             {
@@ -799,6 +888,8 @@ class AgendaTests(TestCase):
         self.assertRedirects(response, reverse("agenda:view"))
         appointment.refresh_from_db()
         self.assertEqual(appointment.patient_id, self.file_b.pk)
+        self.assertEqual(appointment.status, Appointment.Status.CONFIRMED)
+        self.assertIsNone(appointment.requested_by_id)
 
     def test_patient_cannot_read_note_from_a_previous_requester(self):
         appointment = self._pending(
