@@ -21,7 +21,6 @@
                 <tr>
                     <th>{% trans "Requested for" %}</th>
                     <th>{% trans "Patient" %}</th>
-                    <th>{% trans "Reason" %}</th>
                     <th>{% trans "Sent on" %}</th>
                     <th></th>
                 </tr>
@@ -31,7 +30,6 @@
                     <tr>
                         <td class="fw-semibold">{{ appointment.date|date:'d/m/Y' }} — {{ appointment.start_time|date:'H:i' }}</td>
                         <td>{{ appointment.patient }}</td>
-                        <td>{{ appointment.motif|default:"—" }}</td>
                         <td>{{ appointment.created_at|date:'d/m/Y H:i' }}</td>
                         <td class="text-end text-nowrap">
                             <form method="post" action="{% url 'agenda:confirm' appointment.pk %}" class="d-inline">
@@ -46,7 +44,7 @@
                     </tr>
                 {% empty %}
                     <tr>
-                        <td colspan="5" class="text-center py-4">{% trans "No pending request." %}</td>
+                        <td colspan="4" class="text-center py-4">{% trans "No pending request." %}</td>
                     </tr>
                 {% endfor %}
             </tbody>

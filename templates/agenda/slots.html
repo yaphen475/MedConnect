@@ -31,8 +31,9 @@
             {% csrf_token %}
             <input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}">
             <div class="mb-3">
-                <label class="form-label" for="motif">{% trans "Reason for the visit (optional)" %}</label>
-                <input class="form-control" id="motif" name="motif" type="text" maxlength="255" placeholder="{% trans 'e.g. annual check-up' %}">
+                <label class="form-label" for="motif">{% trans "Private note for the doctor (optional)" %}</label>
+                <input class="form-control" id="motif" name="motif" type="text" maxlength="255" aria-describedby="motif-visibility" placeholder="{% trans 'e.g. annual check-up' %}">
+                <div class="form-text" id="motif-visibility">{% trans "Only you and the doctor can see this note." %}</div>
             </div>
             <div class="slot-grid">
                 {% for slot in slots %}

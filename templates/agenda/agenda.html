@@ -34,7 +34,7 @@
                 <tr>
                     <th>{% trans "Time" %}</th>
                     <th>{% trans "Patient" %}</th>
-                    <th>{% trans "Reason" %}</th>
+                    {% if show_private_notes %}<th>{% trans "Private note" %}</th>{% endif %}
                     <th>{% trans "Status" %}</th>
                     {% if is_secretary %}<th></th>{% endif %}
                 </tr>
@@ -44,7 +44,7 @@
                     <tr>
                         <td class="fw-semibold">{{ appointment.start_time|date:'H:i' }}</td>
                         <td>{{ appointment.patient }}</td>
-                        <td>{{ appointment.motif|default:"—" }}</td>
+                        {% if show_private_notes %}<td>{{ appointment.motif|default:"—" }}</td>{% endif %}
                         <td>
                             {% if appointment.status == 'EN_ATTENTE' %}
                                 <span class="badge bg-warning text-dark">{{ appointment.get_status_display }}</span>
@@ -72,7 +72,7 @@
                     </tr>
                 {% empty %}
                     <tr>
-                        <td colspan="5" class="text-center py-4">{% trans "No appointment on this day." %}</td>
+                        <td colspan="4" class="text-center py-4">{% trans "No appointment on this day." %}</td>
                     </tr>
                 {% endfor %}
             </tbody>

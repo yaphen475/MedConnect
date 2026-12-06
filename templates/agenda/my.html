@@ -21,7 +21,7 @@
                 <tr>
                     <th>{% trans "Date" %}</th>
                     <th>{% trans "Time" %}</th>
-                    <th>{% trans "Reason" %}</th>
+                    <th>{% trans "Private note" %}</th>
                     <th>{% trans "Status" %}</th>
                 </tr>
             </thead>
@@ -30,7 +30,11 @@
                     <tr>
                         <td>{{ appointment.date|date:'d/m/Y' }}</td>
                         <td>{{ appointment.start_time|date:'H:i' }}</td>
-                        <td>{{ appointment.motif|default:"—" }}</td>
+                        <td>
+                            {% if not appointment.requested_by_id or appointment.requested_by_id == user.pk %}
+                                {{ appointment.motif|default:"—" }}
+                            {% else %}—{% endif %}
+                        </td>
                         <td>
                             {% if appointment.status == 'EN_ATTENTE' %}
                                 <span class="badge bg-warning text-dark">{{ appointment.get_status_display }}</span>

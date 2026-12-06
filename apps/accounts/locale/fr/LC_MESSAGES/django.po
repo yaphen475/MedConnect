@@ -151,6 +151,9 @@ msgstr "Le rendez-vous n’a pas pu être enregistré, car le planning a changé
 msgid "Only pending or confirmed appointments can be edited."
 msgstr "Seuls les rendez-vous en attente ou confirmés peuvent être modifiés."
 
+msgid "The patient cannot be changed for this appointment."
+msgstr "Le patient ne peut pas être modifié pour ce rendez-vous."
+
 msgid "Appointment duration must be greater than zero."
 msgstr "La durée du rendez-vous doit être supérieure à zéro."
 
@@ -733,6 +736,15 @@ msgstr "Afficher"
 #: .\templates\agenda\slots.html:34
 msgid "Reason for the visit (optional)"
 msgstr "Motif de la visite (facultatif)"
+
+msgid "Private note"
+msgstr "Note confidentielle"
+
+msgid "Private note for the doctor (optional)"
+msgstr "Note confidentielle pour le médecin (facultative)"
+
+msgid "Only you and the doctor can see this note."
+msgstr "Seuls votre médecin et vous pouvez consulter cette note."
 
 #: .\templates\agenda\slots.html:35
 msgid "e.g. annual check-up"

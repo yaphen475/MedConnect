@@ -137,6 +137,7 @@ class AgendaTests(TestCase):
         self.assertEqual(appointment.status, Appointment.Status.PENDING)
         self.assertEqual(appointment.patient, self.file_a)
         self.assertEqual(appointment.requested_by, self.patient_a)
+        self.assertEqual(appointment.motif, "check")
         # The slot stays available (US-06: not a definitive booking).
         self.assertTrue(services.is_slot_available(MONDAY, appointment.start_time))
 
@@ -207,16 +208,17 @@ class AgendaTests(TestCase):
 
     # --- US-07 / RG-01: only the secretary processes requests -------------
 
-    def _pending(self, slot="10:30", patient=None):
+    def _pending(self, slot="10:30", patient=None, *, motif=""):
         return Appointment.objects.create(
             patient=patient or self.file_a,
             date=MONDAY,
             start_time=slot,
             status=Appointment.Status.PENDING,
+            motif=motif,
         )
 
     def test_secretary_confirms_a_request(self):
-        appointment = self._pending()
+        appointment = self._pending(motif="Private appointment note")
         self.client.force_login(self.secretary)
         response = self.client.post(
             reverse("agenda:confirm", args=[appointment.pk])
@@ -225,13 +227,14 @@ class AgendaTests(TestCase):
         appointment.refresh_from_db()
         self.assertEqual(appointment.status, Appointment.Status.CONFIRMED)
         self.assertEqual(appointment.processed_by, self.secretary)
+        self.assertEqual(appointment.motif, "Private appointment note")
         # RG-04: the confirmed slot is no longer available.
         self.assertFalse(
             services.is_slot_available(appointment.date, appointment.start_time)
         )
 
     def test_live_updates_streams_appointment_changes_to_secretary(self):
-        appointment = self._pending()
+        appointment = self._pending(motif="Private live appointment note")
         since = (appointment.updated_at - timedelta(seconds=1)).isoformat()
         self.client.force_login(self.secretary)
 
@@ -249,6 +252,7 @@ class AgendaTests(TestCase):
             appointment.save(update_fields=["status", "updated_at"])
             event = next(stream)
             self.assertIn(b"event: appointments-changed", event)
+            self.assertNotIn(appointment.motif.encode(), event)
             appointment.refresh_from_db()
             self.assertIn(appointment.updated_at.isoformat().encode(), event)
         finally:
@@ -376,11 +380,12 @@ class AgendaTests(TestCase):
         self.assertEqual(pending.status, Appointment.Status.PENDING)
 
     def test_refused_request_frees_the_slot(self):
-        appointment = self._pending("13:00")
+        appointment = self._pending("13:00", motif="Private appointment note")
         self.client.force_login(self.secretary)
         self.client.post(reverse("agenda:refuse", args=[appointment.pk]))
         appointment.refresh_from_db()
         self.assertEqual(appointment.status, Appointment.Status.REFUSED)
+        self.assertEqual(appointment.motif, "Private appointment note")
         self.assertTrue(services.is_slot_available(MONDAY, appointment.start_time))
 
     def test_cancelling_a_confirmed_appointment_frees_the_slot(self):
@@ -389,11 +394,13 @@ class AgendaTests(TestCase):
             date=MONDAY,
             start_time="14:00",
             status=Appointment.Status.CONFIRMED,
+            motif="Private appointment note",
         )
         self.client.force_login(self.secretary)
         self.client.post(reverse("agenda:cancel", args=[appointment.pk]))
         appointment.refresh_from_db()
         self.assertEqual(appointment.status, Appointment.Status.CANCELLED)
+        self.assertEqual(appointment.motif, "Private appointment note")
         self.assertTrue(services.is_slot_available(MONDAY, appointment.start_time))
 
     # --- US-08: secretary manages the agenda ------------------------------
@@ -413,6 +420,7 @@ class AgendaTests(TestCase):
         created = Appointment.objects.get(start_time="15:00")
         self.assertEqual(created.status, Appointment.Status.CONFIRMED)
         self.assertEqual(created.processed_by, self.secretary)
+        self.assertEqual(created.motif, "")
 
     def test_direct_appointment_on_occupied_slot_is_rejected(self):
         Appointment.objects.create(
@@ -640,10 +648,15 @@ class AgendaTests(TestCase):
             motif="Bruno motif",
         )
         self.client.force_login(self.patient_a)
-        response = self.client.get(reverse("agenda:my"))
-        self.assertContains(response, "Alice motif")
-        self.assertNotContains(response, "Bruno motif")
-        self.assertContains(response, "data-appointment-events")
+        for language in ("en", "fr"):
+            with self.subTest(language=language):
+                response = self.client.get(
+                    reverse("agenda:my"), HTTP_ACCEPT_LANGUAGE=language
+                )
+                self.assertEqual(response["Content-Language"], language)
+                self.assertContains(response, "Alice motif")
+                self.assertNotContains(response, "Bruno motif")
+                self.assertContains(response, "data-appointment-events")
 
     def test_patient_cannot_open_the_cabinet_agenda(self):
         self.client.force_login(self.patient_a)
@@ -664,6 +677,158 @@ class AgendaTests(TestCase):
         self.assertContains(response, "16:30")  # recent decisions block
         self.assertContains(response, "data-appointment-events")
         self.assertEqual(response.status_code, 200)
+
+    def test_patient_booking_explains_note_confidentiality_in_both_languages(self):
+        self.client.force_login(self.patient_a)
+        for language, label, help_text in (
+            (
+                "en",
+                "Private note for the doctor (optional)",
+                "Only you and the doctor can see this note.",
+            ),
+            (
+                "fr",
+                "Note confidentielle pour le médecin (facultative)",
+                "Seuls votre médecin et vous pouvez consulter cette note.",
+            ),
+        ):
+            with self.subTest(language=language):
+                response = self.client.get(
+                    reverse("agenda:slots"),
+                    {"date": MONDAY.isoformat()},
+                    HTTP_ACCEPT_LANGUAGE=language,
+                )
+                self.assertContains(response, label)
+                self.assertContains(response, help_text)
+                self.assertContains(response, 'name="motif"')
+
+    def test_doctor_can_read_private_notes_in_both_languages(self):
+        appointment = self._pending(motif="Private note from Alice")
+        self.client.force_login(self.doctor)
+
+        for language, heading in (("en", "Private note"), ("fr", "Note confidentielle")):
+            with self.subTest(language=language):
+                response = self.client.get(
+                    reverse("agenda:view"),
+                    {"date": MONDAY.isoformat()},
+                    HTTP_ACCEPT_LANGUAGE=language,
+                )
+                self.assertContains(response, heading)
+                self.assertContains(response, appointment.motif)
+
+    def test_secretary_pages_hide_private_notes_in_both_languages(self):
+        appointment = self._pending(motif="Private note from Alice")
+        self.client.force_login(self.secretary)
+        urls = (
+            reverse("agenda:view"),
+            reverse("agenda:requests"),
+            reverse("agenda:create"),
+            reverse("agenda:edit", args=[appointment.pk]),
+        )
+
+        for language in ("en", "fr"):
+            for url in urls:
+                with self.subTest(language=language, url=url):
+                    response = self.client.get(
+                        url, {"date": MONDAY.isoformat()}, HTTP_ACCEPT_LANGUAGE=language
+                    )
+                    self.assertEqual(response["Content-Language"], language)
+                    self.assertNotContains(response, appointment.motif)
+                    self.assertNotContains(response, 'name="motif"')
+
+    def test_secretary_can_reschedule_without_overwriting_private_note(self):
+        appointment = self._pending(motif="Original private note")
+        self.client.force_login(self.secretary)
+        url = reverse("agenda:edit", args=[appointment.pk])
+        for language, slot, submitted_note in (
+            ("en", "11:00", "Forged appointment note"),
+            ("fr", "11:30", ""),
+        ):
+            with self.subTest(language=language):
+                response = self.client.post(
+                    url,
+                    {
+                        "patient": self.file_a.pk,
+                        "date": MONDAY.isoformat(),
+                        "start_time": slot,
+                        "motif": submitted_note,
+                    },
+                    follow=True,
+                    HTTP_ACCEPT_LANGUAGE=language,
+                )
+                self.assertRedirects(response, reverse("agenda:view"))
+                appointment.refresh_from_db()
+                self.assertEqual(appointment.start_time, time.fromisoformat(slot))
+                self.assertEqual(appointment.motif, "Original private note")
+                self.assertNotContains(response, appointment.motif)
+
+    def test_secretary_cannot_transfer_a_private_note_by_changing_patient(self):
+        appointment = self._pending(motif="Private note from Alice")
+        self.client.force_login(self.secretary)
+        response = self.client.post(
+            reverse("agenda:edit", args=[appointment.pk]),
+            {
+                "patient": self.file_b.pk,
+                "date": MONDAY.isoformat(),
+                "start_time": "11:00",
+                "motif": "",
+            },
+            HTTP_ACCEPT_LANGUAGE="fr",
+        )
+        self.assertContains(
+            response, "Le patient ne peut pas être modifié pour ce rendez-vous."
+        )
+        self.assertNotContains(response, appointment.motif)
+        appointment.refresh_from_db()
+        self.assertEqual(appointment.patient_id, self.file_a.pk)
+        self.assertEqual(appointment.motif, "Private note from Alice")
+        self.client.force_login(self.patient_b)
+        self.assertNotContains(self.client.get(reverse("agenda:my")), appointment.motif)
+
+    def test_secretary_can_change_patient_for_an_appointment_without_a_note(self):
+        appointment = self._pending()
+        self.client.force_login(self.secretary)
+        response = self.client.post(
+            reverse("agenda:edit", args=[appointment.pk]),
+            {
+                "patient": self.file_b.pk,
+                "date": MONDAY.isoformat(),
+                "start_time": "11:00",
+            },
+        )
+        self.assertRedirects(response, reverse("agenda:view"))
+        appointment.refresh_from_db()
+        self.assertEqual(appointment.patient_id, self.file_b.pk)
+
+    def test_patient_cannot_read_note_from_a_previous_requester(self):
+        appointment = self._pending(
+            patient=self.file_b, motif="Private note from a previous requester"
+        )
+        appointment.requested_by = self.patient_a
+        appointment.save(update_fields=["requested_by"])
+        self.client.force_login(self.patient_b)
+        response = self.client.get(reverse("agenda:my"))
+        self.assertContains(response, "10:30")
+        self.assertNotContains(response, appointment.motif)
+
+    def test_admin_cannot_read_private_appointment_notes_in_either_language(self):
+        appointment = self._pending(motif="Private note from Alice")
+        self.admin.is_superuser = True
+        self.admin.save(update_fields=["is_superuser"])
+        self.client.force_login(self.admin)
+        urls = (
+            reverse("agenda:view"),
+            reverse("agenda:requests"),
+            reverse("agenda:my"),
+            reverse("agenda:edit", args=[appointment.pk]),
+        )
+        for language in ("en", "fr"):
+            for url in urls:
+                with self.subTest(language=language, url=url):
+                    response = self.client.get(
+                        url, {"date": MONDAY.isoformat()}, HTTP_ACCEPT_LANGUAGE=language
+                    )
+                    self.assertNotContains(response, appointment.motif, status_code=403)
 
 
 class ConcurrentAppointmentTests(TransactionTestCase):

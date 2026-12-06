@@ -142,10 +142,12 @@ def requests_list(request):
     pending = (
         Appointment.objects.filter(status=Appointment.Status.PENDING)
         .select_related("patient")
+        .defer("motif")
     )
     processed = (
         Appointment.objects.exclude(status=Appointment.Status.PENDING)
-        .select_related("patient", "processed_by")[:10]
+        .select_related("patient", "processed_by")
+        .defer("motif")[:10]
     )
     context = {
         "pending": pending,
@@ -230,7 +232,7 @@ def refuse_request(request, pk):
 def _save_appointment_form(form, user, pk=None):
     if not form.is_valid():
         if pk is not None:
-            get_object_or_404(Appointment, pk=pk)
+            get_object_or_404(Appointment.objects.only("pk"), pk=pk)
         return False
     try:
         services.save_appointment(actor=user, pk=pk, **form.cleaned_data)
@@ -271,7 +273,7 @@ def agenda_edit(request, pk):
             messages.success(request, _("Appointment updated."))
             return redirect("agenda:view")
     else:
-        appointment = get_object_or_404(Appointment, pk=pk)
+        appointment = get_object_or_404(Appointment.objects.defer("motif"), pk=pk)
         form = DirectAppointmentForm(instance=appointment)
     return render(
         request,
@@ -309,6 +311,9 @@ def agenda_view(request):
         .exclude(status=Appointment.Status.REFUSED)
         .select_related("patient", "requested_by")
     )
+    show_private_notes = request.user.role == DOCTOR
+    if not show_private_notes:
+        appointments = appointments.defer("motif")
     context = {
         "appointments": appointments,
         "day": day,
@@ -316,6 +321,7 @@ def agenda_view(request):
         "next_day": _shift(day, 1),
         "available_count": len(services.available_slots(day)),
         "is_secretary": request.user.role == SECRETARY,
+        "show_private_notes": show_private_notes,
         "appointment_cursor": cursor,
         "section": "agenda",
     }

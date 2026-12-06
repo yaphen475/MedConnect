@@ -31,30 +31,36 @@ def _serialized_schedule_write():
         ) from error
 
 
-def save_appointment(*, patient, date, start_time, motif, actor, pk=None):
+def save_appointment(*, patient, date, start_time, actor, pk=None):
     with _serialized_schedule_write():
         if pk is None:
             appointment = Appointment(
                 status=Appointment.Status.CONFIRMED, processed_by=actor
             )
         else:
-            appointment = Appointment.objects.get(pk=pk)
+            appointment = Appointment.objects.defer("motif").get(pk=pk)
             if not appointment.is_editable:
                 raise ValidationError(
                     _("Only pending or confirmed appointments can be edited.")
+                )
+            if (
+                appointment.patient_id != patient.pk
+                and Appointment.objects.filter(pk=pk).exclude(motif="").exists()
+            ):
+                raise ValidationError(
+                    _("The patient cannot be changed for this appointment.")
                 )
 
         appointment.patient = patient
         appointment.date = date
         appointment.start_time = start_time
-        appointment.motif = motif
         _validate_appointment_slot(appointment)
 
         if pk is None:
             appointment.save()
         else:
             appointment.save(
-                update_fields=["patient", "date", "start_time", "motif", "updated_at"]
+                update_fields=["patient", "date", "start_time", "updated_at"]
             )
 
 
@@ -69,7 +75,9 @@ def transition_appointment(pk, status, *, actor):
         raise ValueError(f"Unsupported appointment transition: {status}")
 
     with _serialized_schedule_write():
-        appointment = Appointment.objects.select_related("patient").get(pk=pk)
+        appointment = (
+            Appointment.objects.select_related("patient").defer("motif").get(pk=pk)
+        )
         if appointment.status != required_status:
             raise ValidationError(error)
         if status == Appointment.Status.CONFIRMED:
