@@ -94,10 +94,15 @@ def thread_events(request, pk):
     except (TypeError, ValueError):
         return HttpResponseBadRequest("Invalid message cursor.")
 
+    viewer_id = request.user.pk
+    visible_messages = conversation.messages.filter(
+        conversation__participants__pk=viewer_id
+    )
+
     def poll_messages():
         nonlocal cursor
         new_messages = list(
-            conversation.messages.filter(pk__gt=cursor)
+            visible_messages.filter(pk__gt=cursor)
             .select_related("sender")
             .order_by("pk")[:100]
         )
@@ -105,10 +110,10 @@ def thread_events(request, pk):
             return []
 
         message_ids = [message.pk for message in new_messages]
-        Message.objects.filter(
+        visible_messages.filter(
             pk__in=message_ids,
             read_at__isnull=True,
-        ).exclude(sender=request.user).update(read_at=timezone.now())
+        ).exclude(sender_id=viewer_id).update(read_at=timezone.now())
 
         events = []
         for message in new_messages:
@@ -130,7 +135,9 @@ def thread_events(request, pk):
             )
         return events
 
-    return streaming_response(poll_messages)
+    return streaming_response(
+        request, poll_messages, can_access=conversation.is_participant
+    )
 
 
 @role_required(*STAFF_ROLES)

@@ -262,6 +262,58 @@ class AgendaTests(TestCase):
         )
         self.assertEqual(response.status_code, 403)
 
+    def test_agenda_stream_closes_when_a_secretary_becomes_a_patient(self):
+        appointment = self._pending()
+        self.client.force_login(self.secretary)
+        url = reverse("agenda:live_updates")
+        since = appointment.updated_at.isoformat()
+        response = self.client.get(url, {"since": since})
+        self.addCleanup(response.close)
+        self.assertEqual(response.status_code, 200)
+        stream = iter(response.streaming_content)
+        self.assertEqual(next(stream), b": connected\n\n")
+
+        User.objects.filter(pk=self.secretary.pk).update(role=User.Role.PATIENT)
+        Appointment.objects.filter(pk=appointment.pk).update(
+            updated_at=appointment.updated_at + timedelta(seconds=1)
+        )
+        with self.assertRaises(StopIteration):
+            next(stream)
+
+        reconnected = self.client.get(url, HTTP_LAST_EVENT_ID=since)
+        self.addCleanup(reconnected.close)
+        self.assertEqual(reconnected.status_code, 200)
+        patient_stream = iter(reconnected.streaming_content)
+        self.assertEqual(next(patient_stream), b": connected\n\n")
+        with patch("apps.core.sse.HEARTBEAT_INTERVAL_SECONDS", 0):
+            self.assertEqual(next(patient_stream), b": keep-alive\n\n")
+
+    def test_patient_live_updates_remain_scoped_to_own_appointments(self):
+        own = self._pending(patient=self.file_a)
+        other = self._pending(patient=self.file_b)
+        since = timezone.now()
+        self.client.force_login(self.patient_a)
+        response = self.client.get(
+            reverse("agenda:live_updates"), {"since": since.isoformat()}
+        )
+        self.addCleanup(response.close)
+        self.assertEqual(response.status_code, 200)
+        stream = iter(response.streaming_content)
+        self.assertEqual(next(stream), b": connected\n\n")
+
+        Appointment.objects.filter(pk=other.pk).update(
+            updated_at=since + timedelta(seconds=2)
+        )
+        with patch("apps.core.sse.HEARTBEAT_INTERVAL_SECONDS", 0):
+            self.assertEqual(next(stream), b": keep-alive\n\n")
+
+        own_update = since + timedelta(seconds=1)
+        Appointment.objects.filter(pk=own.pk).update(updated_at=own_update)
+        with patch("apps.core.sse.POLL_INTERVAL_SECONDS", 0):
+            event = next(stream)
+        self.assertIn(b"event: appointments-changed", event)
+        self.assertIn(own_update.isoformat().encode(), event)
+
     def test_doctor_cannot_confirm_a_request(self):
         appointment = self._pending()
         self.client.force_login(self.doctor)

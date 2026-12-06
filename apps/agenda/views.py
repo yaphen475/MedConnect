@@ -184,7 +184,7 @@ def live_updates(request):
             )
         ]
 
-    return streaming_response(poll_appointments)
+    return streaming_response(request, poll_appointments)
 
 
 def _transition_appointment(request, pk, status):

@@ -1,5 +1,6 @@
+from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 
 from apps.messaging.models import Conversation, Message
@@ -105,6 +106,75 @@ class MessagingTests(TestCase):
             self.assertIsNotNone(message.read_at)
         finally:
             response.close()
+
+    def _open_message_stream(self):
+        self.client.force_login(self.patient_a)
+        url = reverse("messaging:thread_events", args=[self.thread_doctor_a.pk])
+        cursor = self.thread_doctor_a.messages.latest("pk").pk
+        response = self.client.get(url, {"after": cursor})
+        self.addCleanup(response.close)
+        self.assertEqual(response.status_code, 200)
+        stream = iter(response.streaming_content)
+        self.assertEqual(next(stream), b": connected\n\n")
+        return stream, url, str(cursor)
+
+    def _post_live_message(self, body):
+        return Message.objects.create(
+            conversation=self.thread_doctor_a, sender=self.doctor, body=body
+        )
+
+    def _assert_message_stream_ends(self, stream):
+        message = self._post_live_message("Private update after revocation")
+        with self.assertRaises(StopIteration):
+            next(stream)
+        message.refresh_from_db()
+        self.assertIsNone(message.read_at)
+
+    def test_message_stream_ends_after_logout_and_old_session_cannot_reconnect(self):
+        stream, url, cursor = self._open_message_stream()
+        stale_client = Client()
+        cookie = settings.SESSION_COOKIE_NAME
+        stale_client.cookies[cookie] = self.client.cookies[cookie].value
+        logout = self.client.post(reverse("accounts:logout"))
+        self.assertEqual(logout.status_code, 302)
+
+        self._assert_message_stream_ends(stream)
+        response = stale_client.get(url, HTTP_LAST_EVENT_ID=cursor)
+        self.assertRedirects(response, f'{reverse("accounts:login")}?next={url}')
+
+    def test_message_stream_ends_after_account_deactivation(self):
+        stream, url, cursor = self._open_message_stream()
+        User.objects.filter(pk=self.patient_a.pk).update(is_active=False)
+
+        self._assert_message_stream_ends(stream)
+        response = self.client.get(url, HTTP_LAST_EVENT_ID=cursor)
+        self.assertRedirects(response, f'{reverse("accounts:login")}?next={url}')
+
+    def test_message_stream_ends_after_membership_removal(self):
+        stream, url, cursor = self._open_message_stream()
+        self.thread_doctor_a.participants.remove(self.patient_a)
+
+        self._assert_message_stream_ends(stream)
+        response = self.client.get(url, HTTP_LAST_EVENT_ID=cursor)
+        self.assertEqual(response.status_code, 403)
+
+    def test_message_stream_ends_after_role_changes_to_admin(self):
+        stream, url, cursor = self._open_message_stream()
+        User.objects.filter(pk=self.patient_a.pk).update(role=User.Role.ADMIN)
+
+        self._assert_message_stream_ends(stream)
+        response = self.client.get(url, HTTP_LAST_EVENT_ID=cursor)
+        self.assertEqual(response.status_code, 403)
+
+    def test_message_stream_rechecks_membership_between_buffered_events(self):
+        stream, _url, _cursor = self._open_message_stream()
+        self._post_live_message("First live message")
+        self._post_live_message("Second live message")
+        self.assertIn(b"First live message", next(stream))
+
+        self.thread_doctor_a.participants.remove(self.patient_a)
+        with self.assertRaises(StopIteration):
+            next(stream)
 
     def test_non_participant_is_forbidden(self):
         """US-17 / RG-11: patient B cannot open the thread of patient A."""
