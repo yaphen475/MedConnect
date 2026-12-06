@@ -15,7 +15,6 @@ from apps.agenda.forms import DirectAppointmentForm
 from apps.agenda.models import Appointment
 from apps.core.permissions import role_required
 from apps.core.sse import streaming_response
-from apps.patients.models import Patient
 
 DOCTOR = "DOCTOR"
 SECRETARY = "SECRETARY"
@@ -81,28 +80,17 @@ def slot_request(request):
         )
         return redirect("agenda:slots")
 
-    if not services.is_slot_available(day, start_time):
-        messages.error(
-            request,
-            _("This slot is no longer available, please pick another one."),
+    try:
+        appointment = services.request_appointment(
+            date=day,
+            start_time=start_time,
+            requester=request.user,
+            motif=request.POST.get("motif", "").strip(),
         )
+    except ValidationError as error:
+        messages.error(request, error.messages[0])
         return redirect("agenda:slots")
 
-    profile, _created = Patient.objects.get_or_create(
-        user=request.user,
-        defaults={
-            "first_name": request.user.first_name or "",
-            "last_name": request.user.last_name or "",
-        },
-    )
-    appointment = Appointment.objects.create(
-        patient=profile,
-        date=day,
-        start_time=start_time,
-        motif=request.POST.get("motif", "").strip(),
-        status=Appointment.Status.PENDING,
-        requested_by=request.user,
-    )
     messages.success(
         request,
         _(

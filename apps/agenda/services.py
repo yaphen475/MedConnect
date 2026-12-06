@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from apps.agenda.models import Appointment
+from apps.patients.models import Patient
 
 OPENING_TIME = time(9, 0)
 CLOSING_TIME = time(17, 0)
@@ -29,6 +30,29 @@ def _serialized_schedule_write():
         raise ValidationError(
             _("The appointment could not be saved because the schedule changed.")
         ) from error
+
+
+def request_appointment(*, date, start_time, requester, motif=""):
+    with _serialized_schedule_write():
+        if not is_slot_available(date, start_time):
+            raise ValidationError(
+                _("This slot is no longer available, please pick another one.")
+            )
+        patient, _created = Patient.objects.get_or_create(
+            user=requester,
+            defaults={
+                "first_name": requester.first_name or "",
+                "last_name": requester.last_name or "",
+            },
+        )
+        return Appointment.objects.create(
+            patient=patient,
+            date=date,
+            start_time=start_time,
+            motif=motif,
+            status=Appointment.Status.PENDING,
+            requested_by=requester,
+        )
 
 
 def save_appointment(*, patient, date, start_time, actor, pk=None):

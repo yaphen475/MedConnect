@@ -1,5 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import time, timedelta
 from threading import Event, current_thread
 from unittest.mock import patch
@@ -197,6 +197,29 @@ class AgendaTests(TestCase):
             ).count(),
             0,
         )
+
+    def test_request_rolls_back_appointment_and_new_profile_on_database_failure(self):
+        patient_user = User.objects.create_user(
+            username="new_requester", role=User.Role.PATIENT
+        )
+        self.client.force_login(patient_user)
+        save = Appointment.save
+
+        def save_then_fail(appointment, *args, **kwargs):
+            save(appointment, *args, **kwargs)
+            raise OperationalError("Unexpected appointment write failure")
+
+        with patch.object(Appointment, "save", save_then_fail):
+            with self.assertRaisesMessage(
+                OperationalError, "Unexpected appointment write failure"
+            ):
+                self.client.post(
+                    reverse("agenda:slot_request"),
+                    {"date": MONDAY.isoformat(), "start_time": "11:00"},
+                )
+
+        self.assertFalse(Appointment.objects.filter(requested_by=patient_user).exists())
+        self.assertFalse(Patient.objects.filter(user=patient_user).exists())
 
     def test_secretary_cannot_request_a_slot(self):
         self.client.force_login(self.secretary)
@@ -975,16 +998,34 @@ class ConcurrentAppointmentTests(TransactionTestCase):
         else:
             self.assertContains(response, error)
 
-    def _race(self, first, second, conflict, language="en"):
+    @contextmanager
+    def _fail_fast_on_sqlite_lock(self):
+        with connection.cursor() as cursor:
+            cursor.execute("PRAGMA busy_timeout")
+            previous_timeout = cursor.fetchone()[0]
+            cursor.execute("PRAGMA busy_timeout = 0")
+        try:
+            yield
+        finally:
+            with connection.cursor() as cursor:
+                cursor.execute(f"PRAGMA busy_timeout = {previous_timeout}")
+
+    def _race(
+        self, first, second, conflict=None, language="en", *, wait_for_writer=False
+    ):
         locked = Event()
         release = Event()
         test_thread = current_thread()
         serialized_write = services._serialized_schedule_write
+        fail_fast = not wait_for_writer or connection.is_in_memory_db()
 
         @contextmanager
         def pause_first_writer():
+            is_first_request = current_thread() is not test_thread
+            if not is_first_request and not fail_fast:
+                release.set()
             with serialized_write():
-                if current_thread() is not test_thread:
+                if is_first_request:
                     locked.set()
                     if not release.wait(5):
                         raise TimeoutError("The competing request did not finish.")
@@ -1003,17 +1044,13 @@ class ConcurrentAppointmentTests(TransactionTestCase):
                     self.assertTrue(
                         locked.wait(5), "The first write lock was not acquired."
                     )
-                    with connection.cursor() as cursor:
-                        cursor.execute("PRAGMA busy_timeout")
-                        previous_timeout = cursor.fetchone()[0]
-                        cursor.execute("PRAGMA busy_timeout = 0")
-                    try:
-                        blocked = self.second_client.post(
+                    contention_mode = (
+                        self._fail_fast_on_sqlite_lock() if fail_fast else nullcontext()
+                    )
+                    with contention_mode:
+                        response = self.second_client.post(
                             *second, HTTP_ACCEPT_LANGUAGE=language
                         )
-                    finally:
-                        with connection.cursor() as cursor:
-                            cursor.execute(f"PRAGMA busy_timeout = {previous_timeout}")
                 finally:
                     release.set()
                 self.assertEqual(future.result(timeout=5).status_code, 302)
@@ -1022,8 +1059,12 @@ class ConcurrentAppointmentTests(TransactionTestCase):
             "en": "The appointment could not be saved because the schedule changed.",
             "fr": "Le rendez-vous n’a pas pu être enregistré, car le planning a changé.",
         }
-        self._assert_error(blocked, busy_message[language])
-        self._assert_error(self.second_client.post(*second), conflict)
+        if fail_fast:
+            self._assert_error(response, busy_message[language])
+            response = self.second_client.post(*second)
+        if conflict is not None:
+            self._assert_error(response, conflict)
+        return response
 
     def test_concurrent_creates_keep_one_booking(self):
         self._race(
@@ -1052,6 +1093,72 @@ class ConcurrentAppointmentTests(TransactionTestCase):
             Appointment.objects.get(status=Appointment.Status.CONFIRMED).start_time,
             time(9, 30),
         )
+
+    def test_patient_request_racing_confirmation_cannot_use_the_occupied_slot(self):
+        competing = Appointment.objects.create(
+            patient=self.first_patient,
+            date=self.day,
+            start_time=time(9),
+            duration_minutes=60,
+        )
+        requester = User.objects.create_user(
+            username="unlinked_requester", role=User.Role.PATIENT
+        )
+        self.second_client.force_login(requester)
+
+        response = self._race(
+            (reverse("agenda:confirm", args=[competing.pk]), {}),
+            (
+                reverse("agenda:slot_request"),
+                {
+                    "date": self.day.isoformat(),
+                    "start_time": "09:30",
+                    "motif": "Private note",
+                },
+            ),
+            "This slot is no longer available",
+            wait_for_writer=True,
+        )
+
+        self.assertRedirects(response, reverse("agenda:slots"))
+        competing.refresh_from_db()
+        self.assertEqual(competing.status, Appointment.Status.CONFIRMED)
+        self.assertEqual(Appointment.objects.count(), 1)
+        self.assertFalse(Patient.objects.filter(user=requester).exists())
+
+    def test_concurrent_patient_requests_can_share_a_free_slot(self):
+        first_user = self.first_patient.user
+        second_user = User.objects.create_user(
+            username="new_concurrent_requester",
+            first_name="New",
+            last_name="Requester",
+            role=User.Role.PATIENT,
+        )
+        self.first_client.force_login(first_user)
+        self.second_client.force_login(second_user)
+        url = reverse("agenda:slot_request")
+        slot = {"date": self.day.isoformat(), "start_time": "11:00"}
+
+        response = self._race(
+            (url, {**slot, "motif": "First private note"}),
+            (url, {**slot, "motif": "Second private note"}),
+            wait_for_writer=True,
+        )
+
+        self.assertRedirects(response, reverse("agenda:my"))
+        self.assertEqual(Appointment.objects.count(), 2)
+        for requester, note in (
+            (first_user, "First private note"),
+            (second_user, "Second private note"),
+        ):
+            with self.subTest(requester=requester.pk):
+                appointment = Appointment.objects.get(requested_by=requester)
+                self.assertEqual(appointment.patient.user_id, requester.pk)
+                self.assertEqual(appointment.status, Appointment.Status.PENDING)
+                self.assertEqual(appointment.motif, note)
+                self.assertEqual(appointment.date, self.day)
+                self.assertEqual(appointment.start_time, time(11))
+        self.assertTrue(services.is_slot_available(self.day, time(11)))
 
     def test_concurrent_edit_cannot_restore_cancelled_booking(self):
         booking = Appointment.objects.create(
