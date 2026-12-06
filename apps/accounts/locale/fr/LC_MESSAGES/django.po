@@ -136,6 +136,9 @@ msgstr "Veuillez choisir l'un des créneaux proposés."
 msgid "This slot is no longer available, please pick another one."
 msgstr "Ce créneau n'est plus disponible, veuillez en choisir un autre."
 
+msgid "Invalid appointment cursor."
+msgstr "Curseur de mise à jour des rendez-vous invalide."
+
 #: .\apps\agenda\views.py:91
 #, python-format
 msgid "Request sent for %(date)s at %(time)s — waiting for the secretary."

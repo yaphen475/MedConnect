@@ -1,4 +1,5 @@
-from datetime import date as date_type, timedelta
+import re
+from datetime import date as date_type, timezone as datetime_timezone
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -11,7 +12,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_POST
 
 from apps.agenda import services
-from apps.agenda.forms import DirectAppointmentForm
+from apps.agenda.forms import DirectAppointmentForm, SlotRequestForm
 from apps.agenda.models import Appointment
 from apps.core.permissions import role_required
 from apps.core.sse import streaming_response
@@ -19,6 +20,11 @@ from apps.core.sse import streaming_response
 DOCTOR = "DOCTOR"
 SECRETARY = "SECRETARY"
 PATIENT = "PATIENT"
+CURSOR_PATTERN = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}"
+    r"(?::[0-9]{2}(?:\.[0-9]{1,6})?)?"
+    r"(?:Z|[+-](?:[01][0-9]|2[0-3]):?[0-5][0-9])?"
+)
 
 
 def _appointments_visible_to(user):
@@ -36,7 +42,7 @@ def _appointment_cursor(user):
 
 
 def _selected_date(request):
-    raw = request.GET.get("date") or request.POST.get("date")
+    raw = request.GET.get("date")
     try:
         return date_type.fromisoformat(raw)
     except (TypeError, ValueError):
@@ -44,7 +50,10 @@ def _selected_date(request):
 
 
 def _shift(day, offset):
-    return day + timedelta(days=offset)
+    ordinal = day.toordinal() + offset
+    if 1 <= ordinal <= date_type.max.toordinal():
+        return date_type.fromordinal(ordinal)
+    return None
 
 
 # --- Patient side (US-05, US-06, US-09, US-10, US-18) ---------------------
@@ -70,22 +79,19 @@ def slot_list(request):
 @require_POST
 def slot_request(request):
     """US-06 / RG-02 / RG-03: a patient only asks for a free slot."""
-    day = _selected_date(request)
-    raw_time = request.POST.get("start_time", "")
-    try:
-        start_time = timezone.datetime.strptime(raw_time, "%H:%M").time()
-    except ValueError:
-        messages.error(
-            request, _("Please choose one of the proposed slots.")
-        )
+    form = SlotRequestForm(request.POST)
+    if not form.is_valid():
+        for errors in form.errors.values():
+            for error in errors:
+                messages.error(request, error)
         return redirect("agenda:slots")
 
     try:
         appointment = services.request_appointment(
-            date=day,
-            start_time=start_time,
+            date=form.cleaned_data["date"],
+            start_time=form.cleaned_data["start_time"],
             requester=request.user,
-            motif=request.POST.get("motif", "").strip(),
+            motif=form.cleaned_data["motif"].strip(),
         )
     except ValidationError as error:
         messages.error(request, error.messages[0])
@@ -150,11 +156,17 @@ def requests_list(request):
 @require_GET
 def live_updates(request):
     raw_cursor = request.headers.get("Last-Event-ID") or request.GET.get("since")
-    cursor = parse_datetime(raw_cursor or "")
-    if cursor is None:
-        return HttpResponseBadRequest("Invalid appointment cursor.")
-    if timezone.is_naive(cursor):
-        cursor = timezone.make_aware(cursor)
+    try:
+        if not CURSOR_PATTERN.fullmatch(raw_cursor or ""):
+            raise ValueError
+        cursor = parse_datetime(raw_cursor)
+        if cursor is None:
+            raise ValueError
+        if timezone.is_naive(cursor):
+            cursor = timezone.make_aware(cursor)
+        cursor = cursor.astimezone(datetime_timezone.utc)
+    except (ValueError, OverflowError):
+        return HttpResponseBadRequest(_("Invalid appointment cursor."))
 
     appointments = _appointments_visible_to(request.user)
 

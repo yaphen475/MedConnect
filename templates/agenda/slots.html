@@ -15,9 +15,13 @@
 
 <div class="module-toolbar">
     <div class="d-flex align-items-center gap-2">
-        <a class="btn btn-sm btn-outline-light" href="?date={{ previous_day|date:'Y-m-d' }}"><i class="bi bi-chevron-left"></i> {{ previous_day|date:'d/m/Y' }}</a>
+        {% if previous_day %}
+            <a class="btn btn-sm btn-outline-light" href="?date={{ previous_day|date:'Y-m-d' }}"><i class="bi bi-chevron-left"></i> {{ previous_day|date:'d/m/Y' }}</a>
+        {% endif %}
         <strong>{{ day|date:'l d F Y' }}</strong>
-        <a class="btn btn-sm btn-outline-light" href="?date={{ next_day|date:'Y-m-d' }}">{{ next_day|date:'d/m/Y' }} <i class="bi bi-chevron-right"></i></a>
+        {% if next_day %}
+            <a class="btn btn-sm btn-outline-light" href="?date={{ next_day|date:'Y-m-d' }}">{{ next_day|date:'d/m/Y' }} <i class="bi bi-chevron-right"></i></a>
+        {% endif %}
     </div>
     <form method="get" class="d-flex gap-2">
         <input class="form-control" type="date" name="date" value="{{ day|date:'Y-m-d' }}">

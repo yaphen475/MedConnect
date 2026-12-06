@@ -218,10 +218,10 @@ def _slot_error(
     candidate_start = datetime.combine(day, start_time)
     opening = datetime.combine(day, OPENING_TIME)
     closing = datetime.combine(day, CLOSING_TIME)
-    candidate_end = candidate_start + timedelta(minutes=duration_minutes)
+    remaining_minutes = (closing - candidate_start).total_seconds() / 60
     slot_seconds = SLOT_MINUTES * 60
 
-    if candidate_start < opening or candidate_end > closing:
+    if candidate_start < opening or duration_minutes > remaining_minutes:
         return _("This time is outside the practice opening hours.")
     if (candidate_start - opening).total_seconds() % slot_seconds:
         return _("This time is outside the practice opening hours.")
@@ -237,16 +237,17 @@ def _slot_error(
 
 def _overlaps(appointments, day, start_time, duration_minutes):
     candidate_start = datetime.combine(day, start_time)
-    candidate_end = candidate_start + timedelta(minutes=duration_minutes)
+    candidate_duration = timedelta(minutes=duration_minutes)
     for appointment in appointments:
         existing_start = datetime.combine(
             appointment.date,
             appointment.start_time,
         )
-        existing_end = existing_start + timedelta(
-            minutes=appointment.duration_minutes
-        )
-        if candidate_start < existing_end and existing_start < candidate_end:
+        existing_duration = timedelta(minutes=appointment.duration_minutes)
+        if (
+            candidate_start - existing_start < existing_duration
+            and existing_start - candidate_start < candidate_duration
+        ):
             return True
     return False
 

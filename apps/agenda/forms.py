@@ -5,6 +5,22 @@ from apps.agenda.models import Appointment
 from apps.patients.models import Patient
 
 
+class SlotRequestForm(forms.Form):
+    date = forms.DateField(input_formats=["%Y-%m-%d"])
+    start_time = forms.TimeField(
+        input_formats=["%H:%M"],
+        error_messages={
+            "required": _("Please choose one of the proposed slots."),
+            "invalid": _("Please choose one of the proposed slots."),
+        },
+    )
+    motif = forms.CharField(
+        required=False,
+        max_length=Appointment._meta.get_field("motif").max_length,
+        strip=False,
+    )
+
+
 class DirectAppointmentForm(forms.ModelForm):
     class Meta:
         model = Appointment

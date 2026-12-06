@@ -1,6 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, nullcontext
-from datetime import time, timedelta
+from datetime import date, time, timedelta
 from threading import Event, current_thread
 from unittest.mock import patch
 
@@ -228,6 +228,120 @@ class AgendaTests(TestCase):
             {"date": MONDAY.isoformat(), "start_time": "11:00"},
         )
         self.assertEqual(response.status_code, 403)
+
+    def test_calendar_navigation_handles_invalid_queries_and_date_boundaries(self):
+        for user, route in (
+            (self.patient_a, "agenda:slots"),
+            (self.secretary, "agenda:view"),
+        ):
+            self.client.force_login(user)
+            for value, expected in (
+                (None, timezone.localdate()),
+                ("2026-02-30", timezone.localdate()),
+                ("10000-01-01", timezone.localdate()),
+                (date.min.isoformat(), date.min),
+                (date.max.isoformat(), date.max),
+            ):
+                with self.subTest(route=route, value=value):
+                    query = {} if value is None else {"date": value}
+                    response = self.client.get(reverse(route), query)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.context["day"], expected)
+                    if expected in (date.min, date.max):
+                        missing = "previous_day" if expected == date.min else "next_day"
+                        adjacent = expected + timedelta(days=1 if expected == date.min else -1)
+                        self.assertIsNone(response.context[missing])
+                        self.assertContains(response, f'href="?date={adjacent.isoformat()}"')
+
+    def test_patient_request_requires_valid_post_date_without_creating_records(self):
+        requester = User.objects.create_user(username="invalid_date", role=User.Role.PATIENT)
+        self.client.force_login(requester)
+        url = reverse("agenda:slot_request")
+        for value, message in (
+            (None, "This field is required."),
+            ("2026-02-30", "Enter a valid date."),
+            ("10000-01-01", "Enter a valid date."),
+            ("invalid", "Enter a valid date."),
+        ):
+            with self.subTest(value=value):
+                data = {"start_time": "11:00"}
+                if value is not None:
+                    data["date"] = value
+                response = self.client.post(
+                    f"{url}?date={MONDAY.isoformat()}", data, follow=True
+                )
+                self.assertContains(response, message)
+                self.assertFalse(Appointment.objects.exists())
+                self.assertFalse(Patient.objects.filter(user=requester).exists())
+
+    def test_patient_note_length_is_validated_before_creating_records(self):
+        requester = User.objects.create_user(username="note_limit", role=User.Role.PATIENT)
+        self.client.force_login(requester)
+        url = reverse("agenda:slot_request")
+        data = {"date": MONDAY.isoformat(), "start_time": "11:00"}
+        response = self.client.post(
+            url, {**data, "motif": "x" * 256}, follow=True, HTTP_ACCEPT_LANGUAGE="fr"
+        )
+        self.assertContains(response, "255")
+        self.assertContains(response, "caractères")
+        self.assertFalse(Appointment.objects.exists())
+        self.assertFalse(Patient.objects.filter(user=requester).exists())
+
+        response = self.client.post(url, {**data, "motif": "x" * 255})
+        self.assertRedirects(response, reverse("agenda:my"))
+        appointment = Appointment.objects.get()
+        self.assertEqual(appointment.motif, "x" * 255)
+        self.assertEqual(appointment.patient.user_id, requester.pk)
+
+    def test_agenda_sse_rejects_invalid_and_out_of_range_cursors(self):
+        self.client.force_login(self.secretary)
+        url = reverse("agenda:live_updates")
+        for value in (
+            None,
+            "invalid",
+            "2026-02-30T12:00:00Z",
+            "2026-01-01",
+            "0001-01-01T00:00:00+01:00",
+            "9999-12-31T23:59:59-01:00",
+            "2026-01-01T00:00:00+00:60",
+        ):
+            with self.subTest(value=value):
+                args = {} if value is None else {"since": value}
+                response = self.client.get(url, args)
+                self.assertContains(response, "Invalid appointment cursor.", status_code=400)
+                self.assertFalse(response.streaming)
+        response = self.client.get(
+            url,
+            {"since": timezone.now().isoformat()},
+            HTTP_LAST_EVENT_ID="10000-01-01T00:00:00Z",
+            HTTP_ACCEPT_LANGUAGE="fr",
+        )
+        self.assertContains(
+            response, "Curseur de mise à jour des rendez-vous invalide.", status_code=400
+        )
+
+    def test_secretary_validation_errors_never_expose_private_notes(self):
+        appointment = self._pending(motif="Existing private note")
+        self.client.force_login(self.secretary)
+        url = reverse("agenda:edit", args=[appointment.pk])
+        for value, start in (
+            (None, "11:00"),
+            ("2026-02-30", "11:00"),
+            ("10000-01-01", "11:00"),
+            (date.max.isoformat(), "23:59"),
+        ):
+            with self.subTest(value=value):
+                data = {"patient": self.file_a.pk, "start_time": start, "motif": "Forged note"}
+                if value is not None:
+                    data["date"] = value
+                response = self.client.post(url, data, HTTP_ACCEPT_LANGUAGE="fr")
+                errors = response.context["form"].errors
+                self.assertIn("__all__" if value == date.max.isoformat() else "date", errors)
+                self.assertNotContains(response, appointment.motif)
+                self.assertNotContains(response, "Forged note")
+                appointment.refresh_from_db()
+                self.assertEqual(appointment.date, MONDAY)
+                self.assertEqual(appointment.motif, "Existing private note")
 
     # --- US-07 / RG-01: only the secretary processes requests -------------
 
