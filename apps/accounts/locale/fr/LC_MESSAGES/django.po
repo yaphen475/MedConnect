@@ -387,6 +387,12 @@ msgstr "L'administrateur technique ne peut pas recevoir de messages."
 msgid "The message cannot be empty."
 msgstr "Le message ne peut pas être vide."
 
+msgid "A recipient cannot currently receive messages from you."
+msgstr "Un destinataire ne peut pas recevoir vos messages pour le moment."
+
+msgid "Select a valid choice. This recipient cannot currently receive messages from you."
+msgstr "Sélectionnez un choix valide. Ce destinataire ne peut pas recevoir vos messages pour le moment."
+
 #: .\apps\messaging\views.py:86
 msgid "Message sent."
 msgstr "Message envoyé."

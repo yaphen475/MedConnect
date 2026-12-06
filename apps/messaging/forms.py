@@ -2,19 +2,18 @@ from django import forms
 from django.utils.translation import gettext_lazy as _
 
 from apps.accounts.models import User
-
-
-def allowed_recipients(sender):
-    queryset = User.objects.exclude(role=User.Role.ADMIN).exclude(pk=sender.pk)
-    if sender.role == User.Role.PATIENT:
-        queryset = queryset.filter(
-            role__in=(User.Role.DOCTOR, User.Role.SECRETARY)
-        )
-    return queryset
+from apps.messaging.services import allowed_recipients
 
 
 class ComposeForm(forms.Form):
-    recipient = forms.ModelChoiceField(queryset=User.objects.none())
+    recipient = forms.ModelChoiceField(
+        queryset=User.objects.none(),
+        error_messages={
+            "invalid_choice": _(
+                "Select a valid choice. This recipient cannot currently receive messages from you."
+            ),
+        },
+    )
     body = forms.CharField(
         label=_("Message"),
         widget=forms.Textarea(attrs={"rows": 4, "class": "form-control"}),
@@ -22,7 +21,6 @@ class ComposeForm(forms.Form):
 
     def __init__(self, *args, sender=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.sender = sender
         queryset = User.objects.none()
         if sender is not None:
             queryset = allowed_recipients(sender)
@@ -30,11 +28,3 @@ class ComposeForm(forms.Form):
         self.fields["recipient"].widget.attrs.setdefault(
             "class", "form-select"
         )
-
-    def clean_recipient(self):
-        recipient = self.cleaned_data["recipient"]
-        if recipient.role == User.Role.ADMIN:
-            raise forms.ValidationError(
-                _("The technical administrator cannot receive messages.")
-            )
-        return recipient

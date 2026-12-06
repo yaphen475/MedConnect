@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
@@ -378,6 +380,77 @@ class MessagingTests(TestCase):
         self.assertFalse(
             Message.objects.filter(body="should not pass").exists()
         )
+
+    def test_inactive_accounts_are_excluded_from_recipient_choices(self):
+        User.objects.filter(pk=self.secretary.pk).update(is_active=False)
+        self.client.force_login(self.patient_a)
+        response = self.client.get(reverse("messaging:compose"))
+        choices = response.context["form"].fields["recipient"].queryset
+        self.assertIn(self.doctor, choices)
+        self.assertNotIn(self.secretary, choices)
+
+    def test_crafted_compose_and_shortcut_requests_cannot_target_inactive_account(self):
+        User.objects.filter(pk=self.secretary.pk).update(is_active=False)
+        self.client.force_login(self.patient_a)
+        response = self.client.post(
+            reverse("messaging:compose"),
+            {"recipient": self.secretary.pk, "body": "Should not be sent"},
+            HTTP_ACCEPT_LANGUAGE="fr",
+        )
+        self.assertContains(response, "Ce destinataire ne peut pas recevoir vos messages")
+        response = self.client.post(
+            reverse("messaging:start", args=[self.secretary.pk]),
+            HTTP_ACCEPT_LANGUAGE="fr",
+        )
+        self.assertContains(
+            response, "Un destinataire ne peut pas recevoir vos messages", status_code=403
+        )
+        self.assertFalse(self.secretary.conversations.exists())
+        self.assertFalse(Message.objects.filter(body="Should not be sent").exists())
+
+    def test_active_participant_can_read_but_not_reply_to_inactive_account(self):
+        User.objects.filter(pk=self.doctor.pk).update(is_active=False)
+        self.client.force_login(self.patient_a)
+        url = reverse("messaging:thread", args=[self.thread_doctor_a.pk])
+        self.assertContains(self.client.get(url), "Bonjour Alice, message prive medecin")
+        response = self.client.post(url, {"body": "Reply to inactive doctor"})
+        self.assertContains(response, "A recipient cannot currently receive messages from you.")
+        self.assertContains(response, "Bonjour Alice, message prive medecin")
+        self.assertEqual(self.thread_doctor_a.messages.count(), 1)
+
+    def test_changed_roles_block_replies_without_removing_history(self):
+        url = reverse("messaging:thread", args=[self.thread_doctor_a.pk])
+        self.client.force_login(self.patient_a)
+        for role in (User.Role.PATIENT, User.Role.ADMIN):
+            with self.subTest(role=role):
+                User.objects.filter(pk=self.doctor.pk).update(role=role)
+                response = self.client.post(url, {"body": "Reply to changed role"})
+                self.assertContains(
+                    response, "A recipient cannot currently receive messages from you."
+                )
+                self.assertContains(response, "Bonjour Alice, message prive medecin")
+                self.assertEqual(self.thread_doctor_a.messages.count(), 1)
+
+        self.client.force_login(self.doctor)
+        self.assertEqual(self.client.get(url).status_code, 403)
+
+    def test_compose_rechecks_eligibility_after_opening_conversation(self):
+        self.client.force_login(self.patient_a)
+        direct = Conversation.direct
+
+        def open_then_deactivate(sender, recipient):
+            result = direct(sender, recipient)
+            User.objects.filter(pk=recipient.pk).update(is_active=False)
+            return result
+
+        with patch.object(Conversation, "direct", side_effect=open_then_deactivate):
+            response = self.client.post(
+                reverse("messaging:compose"),
+                {"recipient": self.secretary.pk, "body": "Stale recipient choice"},
+            )
+        self.assertContains(response, "A recipient cannot currently receive messages from you.")
+        self.assertFalse(self.secretary.conversations.exists())
+        self.assertFalse(Message.objects.filter(body="Stale recipient choice").exists())
 
     def test_history_is_chronological(self):
         """US-16."""

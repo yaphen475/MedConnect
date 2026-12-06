@@ -1,6 +1,6 @@
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
-from django.http import HttpResponse, HttpResponseBadRequest
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -10,13 +10,10 @@ from django.views.decorators.http import require_GET, require_POST
 from apps.accounts.models import User
 from apps.core.permissions import role_required
 from apps.core.sse import streaming_response
-from apps.messaging.forms import ComposeForm, allowed_recipients
-from apps.messaging.models import Conversation, Message
+from apps.messaging.forms import ComposeForm
+from apps.messaging.models import Conversation
+from apps.messaging.services import STAFF_ROLES, open_direct_conversation, send_message
 
-DOCTOR = "DOCTOR"
-SECRETARY = "SECRETARY"
-PATIENT = "PATIENT"
-STAFF_ROLES = (DOCTOR, SECRETARY, PATIENT)
 READ_BATCH_LIMIT = 100
 
 
@@ -49,12 +46,14 @@ def thread(request, pk):
     if request.method == "POST":
         body = request.POST.get("body", "").strip()
         if body:
-            Message.objects.create(
-                conversation=conversation, sender=request.user, body=body
-            )
-            conversation.save(update_fields=["updated_at"])
-            return redirect("messaging:thread", pk=conversation.pk)
-        messages.error(request, _("The message cannot be empty."))
+            try:
+                send_message(conversation=conversation, sender=request.user, body=body)
+            except ValidationError as error:
+                messages.error(request, error.messages[0])
+            else:
+                return redirect("messaging:thread", pk=conversation.pk)
+        else:
+            messages.error(request, _("The message cannot be empty."))
 
     conversation_messages = conversation.messages.select_related("sender")
     last_message_id = (
@@ -166,17 +165,17 @@ def compose(request):
     if request.method == "POST":
         form = ComposeForm(request.POST, sender=request.user)
         if form.is_valid():
-            conversation, _created = Conversation.direct(
-                request.user, form.cleaned_data["recipient"]
-            )
-            Message.objects.create(
-                conversation=conversation,
-                sender=request.user,
-                body=form.cleaned_data["body"],
-            )
-            conversation.save(update_fields=["updated_at"])
-            messages.success(request, _("Message sent."))
-            return redirect("messaging:thread", pk=conversation.pk)
+            try:
+                conversation = send_message(
+                    sender=request.user,
+                    recipient_id=form.cleaned_data["recipient"].pk,
+                    body=form.cleaned_data["body"],
+                )
+            except ValidationError as error:
+                form.add_error("recipient", error)
+            else:
+                messages.success(request, _("Message sent."))
+                return redirect("messaging:thread", pk=conversation.pk)
     else:
         form = ComposeForm(sender=request.user)
     return render(
@@ -190,8 +189,11 @@ def compose(request):
 @require_POST
 def start_with(request, pk):
     """Shortcut: open (or create) the conversation with this user."""
-    other = get_object_or_404(User, pk=pk)
-    if not allowed_recipients(request.user).filter(pk=other.pk).exists():
-        raise PermissionDenied
-    conversation, _created = Conversation.direct(request.user, other)
+    other = get_object_or_404(User.objects.only("pk"), pk=pk)
+    try:
+        conversation = open_direct_conversation(sender=request.user, recipient_id=other.pk)
+    except ValidationError as error:
+        return HttpResponseForbidden(
+            error.messages[0], content_type="text/plain; charset=utf-8"
+        )
     return redirect("messaging:thread", pk=conversation.pk)
