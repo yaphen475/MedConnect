@@ -18,7 +18,7 @@
         </p>
     </div>
     {% if can_create %}
-        <a class="btn btn-info d-inline-flex align-items-center gap-2" href="{% url 'patients:create' %}">
+        <a class="btn btn-primary d-inline-flex align-items-center gap-2" href="{% url 'patients:create' %}">
             <i class="bi bi-person-plus"></i> {% trans "New patient" %}
         </a>
     {% endif %}
@@ -46,7 +46,7 @@
                         <td>{{ patient.email|default:"—" }}</td>
                         <td>{{ patient.user.username|default:"—" }}</td>
                         <td class="text-end">
-                            <a class="btn btn-sm btn-outline-light" href="{% url 'patients:detail' patient.pk %}">
+                            <a class="btn btn-sm btn-outline-primary" href="{% url 'patients:detail' patient.pk %}">
                                 {% trans "Open" %} <i class="bi bi-chevron-right"></i>
                             </a>
                         </td>

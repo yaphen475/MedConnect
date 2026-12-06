@@ -12,22 +12,22 @@
         <p>{% blocktrans with count=available_count %}{{ count }} free slot(s) automatically detected for this day.{% endblocktrans %}</p>
     </div>
     {% if is_secretary %}
-        <a class="btn btn-info" href="{% url 'agenda:create' %}?date={{ day|date:'Y-m-d' }}"><i class="bi bi-calendar-plus"></i> {% trans "New appointment" %}</a>
+        <a class="btn btn-primary" href="{% url 'agenda:create' %}?date={{ day|date:'Y-m-d' }}"><i class="bi bi-calendar-plus"></i> {% trans "New appointment" %}</a>
     {% endif %}
 </section>
 
 <div class="module-toolbar">
-    <div class="d-flex align-items-center gap-2">
+    <div class="d-flex flex-wrap align-items-center gap-2">
         {% if previous_day %}
-            <a class="btn btn-sm btn-outline-light" href="?date={{ previous_day|date:'Y-m-d' }}"><i class="bi bi-chevron-left"></i> {{ previous_day|date:'d/m/Y' }}</a>
+            <a class="btn btn-sm btn-outline-primary" href="?date={{ previous_day|date:'Y-m-d' }}"><i class="bi bi-chevron-left"></i> {{ previous_day|date:'d/m/Y' }}</a>
         {% endif %}
         <strong>{{ day|date:'d/m/Y' }}</strong>
         {% if next_day %}
-            <a class="btn btn-sm btn-outline-light" href="?date={{ next_day|date:'Y-m-d' }}">{{ next_day|date:'d/m/Y' }} <i class="bi bi-chevron-right"></i></a>
+            <a class="btn btn-sm btn-outline-primary" href="?date={{ next_day|date:'Y-m-d' }}">{{ next_day|date:'d/m/Y' }} <i class="bi bi-chevron-right"></i></a>
         {% endif %}
     </div>
     {% if is_secretary %}
-        <a class="btn btn-sm btn-outline-light" href="{% url 'agenda:requests' %}"><i class="bi bi-inbox"></i> {% trans "Appointment requests" %}</a>
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'agenda:requests' %}"><i class="bi bi-inbox"></i> {% trans "Appointment requests" %}</a>
     {% endif %}
 </div>
 
@@ -63,12 +63,12 @@
                         {% if is_secretary %}
                             <td class="text-end">
                                 {% if appointment.is_editable %}
-                                    <a class="btn btn-sm btn-outline-light" href="{% url 'agenda:edit' appointment.pk %}"><i class="bi bi-pencil"></i></a>
+                                    <a class="btn btn-sm btn-outline-primary" href="{% url 'agenda:edit' appointment.pk %}" aria-label="{% trans 'Edit' %}"><i class="bi bi-pencil" aria-hidden="true"></i></a>
                                 {% endif %}
                                 {% if appointment.status == 'CONFIRME' %}
                                     <form method="post" action="{% url 'agenda:cancel' appointment.pk %}" class="d-inline">
                                         {% csrf_token %}
-                                        <button class="btn btn-sm btn-outline-danger" type="submit" title="{% trans 'Cancel' %}"><i class="bi bi-x-lg"></i></button>
+                                        <button class="btn btn-sm btn-outline-danger" type="submit" title="{% trans 'Cancel' %}" aria-label="{% trans 'Cancel' %}"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
                                     </form>
                                 {% endif %}
                             </td>

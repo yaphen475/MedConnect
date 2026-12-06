@@ -14,18 +14,18 @@
 </section>
 
 <div class="module-toolbar">
-    <div class="d-flex align-items-center gap-2">
+    <div class="d-flex flex-wrap align-items-center gap-2">
         {% if previous_day %}
-            <a class="btn btn-sm btn-outline-light" href="?date={{ previous_day|date:'Y-m-d' }}"><i class="bi bi-chevron-left"></i> {{ previous_day|date:'d/m/Y' }}</a>
+            <a class="btn btn-sm btn-outline-primary" href="?date={{ previous_day|date:'Y-m-d' }}"><i class="bi bi-chevron-left"></i> {{ previous_day|date:'d/m/Y' }}</a>
         {% endif %}
         <strong>{{ day|date:'l d F Y' }}</strong>
         {% if next_day %}
-            <a class="btn btn-sm btn-outline-light" href="?date={{ next_day|date:'Y-m-d' }}">{{ next_day|date:'d/m/Y' }} <i class="bi bi-chevron-right"></i></a>
+            <a class="btn btn-sm btn-outline-primary" href="?date={{ next_day|date:'Y-m-d' }}">{{ next_day|date:'d/m/Y' }} <i class="bi bi-chevron-right"></i></a>
         {% endif %}
     </div>
     <form method="get" class="d-flex gap-2">
-        <input class="form-control" type="date" name="date" value="{{ day|date:'Y-m-d' }}">
-        <button class="btn btn-outline-light" type="submit">{% trans "Show" %}</button>
+        <input class="form-control" type="date" name="date" value="{{ day|date:'Y-m-d' }}" aria-label="{% trans 'Date' %}" onchange="if (this.value) this.form.requestSubmit()">
+        <button class="btn btn-primary" type="submit">{% trans "Show" %}</button>
     </form>
 </div>
 
@@ -44,7 +44,7 @@
                     <button class="slot-button" type="submit" name="start_time" value="{{ slot|date:'H:i' }}">
                         <i class="bi bi-clock"></i>
                         <strong>{{ slot|date:'H:i' }}</strong>
-                        <small class="opacity-75">{% trans "Request" %}</small>
+                        <small class="text-secondary">{% trans "Request" %}</small>
                     </button>
                 {% endfor %}
             </div>

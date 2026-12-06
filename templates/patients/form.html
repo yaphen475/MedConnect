@@ -48,10 +48,10 @@
         </div>
     {% endif %}
     <div class="col-12 d-flex gap-2">
-        <button class="btn btn-info d-inline-flex align-items-center gap-2" type="submit">
+        <button class="btn btn-primary d-inline-flex align-items-center gap-2" type="submit">
             <i class="bi bi-check-lg"></i> {% trans "Save" %}
         </button>
-        <a class="btn btn-outline-light" href="{% if patient %}{% url 'patients:detail' patient.pk %}{% else %}{% url 'patients:list' %}{% endif %}">{% trans "Cancel" %}</a>
+        <a class="btn btn-outline-primary" href="{% if patient %}{% url 'patients:detail' patient.pk %}{% else %}{% url 'patients:list' %}{% endif %}">{% trans "Cancel" %}</a>
     </div>
 </form>
 {% endblock %}

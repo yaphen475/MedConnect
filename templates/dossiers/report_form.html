@@ -26,8 +26,8 @@
         {% endfor %}
     </div>
     <div class="d-flex gap-2 mt-4">
-        <button class="btn btn-info d-inline-flex align-items-center gap-2" type="submit"><i class="bi bi-check-lg"></i> {% trans "Save" %}</button>
-        <a class="btn btn-outline-light" href="{% url 'dossiers:reports' %}">{% trans "Cancel" %}</a>
+        <button class="btn btn-primary d-inline-flex align-items-center gap-2" type="submit"><i class="bi bi-check-lg"></i> {% trans "Save" %}</button>
+        <a class="btn btn-outline-primary" href="{% url 'dossiers:reports' %}">{% trans "Cancel" %}</a>
     </div>
 </form>
 {% endblock %}

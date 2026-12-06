@@ -1,0 +1,11 @@
+{
+  "name": "medconnect",
+  "private": true,
+  "scripts": {
+    "build:css": "sass --style=expanded --no-source-map styles:static/css",
+    "watch:css": "sass --style=expanded --no-source-map --watch styles:static/css"
+  },
+  "devDependencies": {
+    "sass": "1.108.2"
+  }
+}

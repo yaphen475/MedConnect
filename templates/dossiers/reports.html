@@ -18,7 +18,7 @@
         </p>
     </div>
     {% if is_doctor %}
-        <a class="btn btn-info" href="{% url 'dossiers:report_new' %}"><i class="bi bi-file-earmark-plus"></i> {% trans "New report" %}</a>
+        <a class="btn btn-primary" href="{% url 'dossiers:report_new' %}"><i class="bi bi-file-earmark-plus"></i> {% trans "New report" %}</a>
     {% endif %}
 </section>
 
@@ -51,7 +51,7 @@
                         <td>{{ report.author.username|default:"—" }}</td>
                         {% if is_doctor %}
                             <td class="text-end">
-                                <a class="btn btn-sm btn-outline-light" href="{% url 'dossiers:patient_history' report.patient_id %}">{% trans "History" %}</a>
+                                <a class="btn btn-sm btn-outline-primary" href="{% url 'dossiers:patient_history' report.patient_id %}">{% trans "History" %}</a>
                             </td>
                         {% endif %}
                     </tr>

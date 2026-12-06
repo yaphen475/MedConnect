@@ -11,7 +11,7 @@
         <h1>{% trans "My conversations" %}</h1>
         <p>{% trans "Only the participants of a conversation can read it." %}</p>
     </div>
-    <a class="btn btn-info" href="{% url 'messaging:compose' %}"><i class="bi bi-pencil-square"></i> {% trans "New message" %}</a>
+    <a class="btn btn-primary" href="{% url 'messaging:compose' %}"><i class="bi bi-pencil-square"></i> {% trans "New message" %}</a>
 </section>
 
 <div class="module-panel">
@@ -36,14 +36,14 @@
                             </td>
                             <td class="text-truncate" style="max-width: 22rem;">
                                 {% if last %}
-                                    {% if last.sender == user %}<span class="opacity-75">{% trans "You:" %}</span> {% endif %}{{ last.body }}
+                                    {% if last.sender == user %}<span class="text-secondary">{% trans "You:" %}</span> {% endif %}{{ last.body }}
                                 {% else %}
                                     <span class="text-secondary">{% trans "No message yet" %}</span>
                                 {% endif %}
                             </td>
                             <td>{% if last %}{{ last.sent_at|date:'d/m H:i' }}{% else %}—{% endif %}</td>
                             <td class="text-end">
-                                <a class="btn btn-sm btn-outline-light" href="{% url 'messaging:thread' conversation.pk %}">{% trans "Open" %}</a>
+                                <a class="btn btn-sm btn-outline-primary" href="{% url 'messaging:thread' conversation.pk %}">{% trans "Open" %}</a>
                             </td>
                         </tr>
                     {% endwith %}

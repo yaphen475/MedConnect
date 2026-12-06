@@ -1,0 +1,27 @@
+$sidebar-desktop-min: 992px;
+$sidebar-mobile-max: 991.98px;
+$mobile-max: 575.98px;
+$compact-max: 359.98px;
+$accent-border: #9bc2bf;
+
+@mixin custom-properties {
+    --medconnect-primary: #176b73;
+    --medconnect-primary-dark: #0f5259;
+    --medconnect-sidebar: #123f45;
+    --medconnect-sidebar-muted: #a9c9cc;
+    --medconnect-surface: #f4f8f8;
+    --medconnect-border: #dce8e8;
+    --medconnect-control-border: #708789;
+    --medconnect-divider: #a8bdbc;
+    --medconnect-text: #183236;
+    --medconnect-muted-rgb: 77, 100, 103;
+    --medconnect-muted: rgb(var(--medconnect-muted-rgb));
+    --medconnect-hover: #e5f3f1;
+    --medconnect-active: #dff1ef;
+    --medconnect-disabled: #edf2f2;
+}
+
+@mixin focus-outline($color: var(--medconnect-primary)) {
+    outline: 2px solid $color;
+    outline-offset: 2px;
+}

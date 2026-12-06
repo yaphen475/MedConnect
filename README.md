@@ -30,6 +30,19 @@ python manage.py runserver
 
 Open `http://127.0.0.1:8000/login/` and authenticate with a demo username and the configured password.
 
+## Custom styles
+
+Edit `styles/accounts.scss` for shared layout, authentication, and UI controls, and `styles/modules.scss` for module-specific styles. Shared theme properties, breakpoints, and the focus outline live in `styles/_theme.scss`.
+
+From the project directory, use Node.js 20.19 or newer and npm to install the locked Dart Sass development dependency and compile both stylesheets.
+
+```powershell
+npm.cmd ci
+npm.cmd run build:css
+```
+
+Use `npm.cmd run watch:css` during development to rebuild automatically. On macOS and Linux, use `npm` in place of `npm.cmd` in these commands. Include `static/css/accounts.css` and `static/css/modules.css` with their SCSS changes. Django serves these generated files at the existing paths, so running the app requires only the Python setup above.
+
 ## Live updates
 
 Open messaging threads receive new messages over Server-Sent Events. The

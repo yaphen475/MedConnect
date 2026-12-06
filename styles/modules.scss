@@ -1,0 +1,139 @@
+@use "theme";
+
+.module-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1.25rem;
+}
+
+.module-card .card,
+.module-panel {
+    background: #fff;
+    border: 1px solid var(--medconnect-border);
+    border-radius: 1rem;
+    color: inherit;
+}
+
+.module-panel {
+    padding: 1.5rem;
+}
+
+.module-divider {
+    --bs-border-color: var(--medconnect-divider);
+    border-color: var(--medconnect-divider);
+    opacity: 1;
+}
+
+.module-table {
+    margin-bottom: 0;
+    color: inherit;
+
+    th {
+        white-space: nowrap;
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--medconnect-muted);
+    }
+}
+
+.slot-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 0.75rem;
+}
+
+.slot-button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.9rem 0.5rem;
+    border-radius: 0.9rem;
+    border: 1px solid var(--medconnect-control-border);
+    background: #fff;
+    color: inherit;
+    text-decoration: none;
+    transition: border-color 0.15s ease, background 0.15s ease;
+
+    &:hover,
+    &:focus-visible {
+        background: var(--medconnect-hover);
+        border-color: var(--medconnect-primary);
+    }
+
+    &:active {
+        background: var(--medconnect-active);
+        border-color: var(--medconnect-primary-dark);
+    }
+
+    &:disabled {
+        background: var(--medconnect-disabled);
+        border-color: var(--medconnect-control-border);
+        color: var(--medconnect-muted);
+    }
+}
+
+.thread {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    max-height: 26rem;
+    overflow-y: auto;
+    padding-right: 0.25rem;
+}
+
+.message-bubble {
+    max-width: 75%;
+    overflow-wrap: anywhere;
+    padding: 0.75rem 1rem;
+    border-radius: 1rem;
+    background: #fff;
+    border: 1px solid var(--medconnect-border);
+
+    &.mine {
+        align-self: flex-end;
+        background: var(--medconnect-hover);
+        border-color: theme.$accent-border;
+    }
+}
+
+.message-meta {
+    color: var(--medconnect-muted);
+    font-size: 0.75rem;
+    margin-bottom: 0.25rem;
+}
+
+.chat-answer {
+    border-left: 3px solid var(--medconnect-primary);
+    padding-left: 1rem;
+}
+
+.chat-sources {
+    color: var(--medconnect-muted);
+    font-size: 0.8rem;
+}
+
+.detail-list dt {
+    color: var(--medconnect-muted);
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.detail-list dd {
+    margin-bottom: 0.85rem;
+}
+
+@media (max-width: theme.$mobile-max) {
+    .module-panel {
+        padding: 1rem;
+    }
+
+    .message-bubble {
+        max-width: 90%;
+    }
+}

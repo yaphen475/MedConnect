@@ -12,16 +12,16 @@
         <p>{% trans "Chronological history, readable by the doctor only." %}</p>
     </div>
     <div class="d-flex gap-2">
-        <a class="btn btn-outline-light" href="{% url 'patients:detail' patient.pk %}"><i class="bi bi-person"></i> {% trans "File" %}</a>
-        <a class="btn btn-info" href="{% url 'dossiers:report_new' %}"><i class="bi bi-file-earmark-plus"></i> {% trans "New report" %}</a>
-        <a class="btn btn-outline-light" href="{% url 'dossiers:prescription_new' %}"><i class="bi bi-capsule"></i> {% trans "Prescription" %}</a>
+        <a class="btn btn-outline-primary" href="{% url 'patients:detail' patient.pk %}"><i class="bi bi-person"></i> {% trans "File" %}</a>
+        <a class="btn btn-primary" href="{% url 'dossiers:report_new' %}"><i class="bi bi-file-earmark-plus"></i> {% trans "New report" %}</a>
+        <a class="btn btn-outline-primary" href="{% url 'dossiers:prescription_new' %}"><i class="bi bi-capsule"></i> {% trans "Prescription" %}</a>
     </div>
 </section>
 
 <div class="module-panel mb-4">
     <h2 class="h5 mb-3"><i class="bi bi-file-medical me-2"></i>{% trans "Consultation reports" %}</h2>
     {% for report in reports %}
-        <article class="mb-4 pb-4{% if not forloop.last %} border-bottom border-light border-opacity-10{% endif %}">
+        <article class="mb-4 pb-4{% if not forloop.last %} border-bottom module-divider{% endif %}">
             <div class="d-flex justify-content-between flex-wrap gap-2">
                 <strong>
                     {{ report.title }}
