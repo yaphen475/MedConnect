@@ -1,9 +1,15 @@
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from threading import Event, current_thread
 from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase
+from django.core.exceptions import ValidationError
+from django.db import OperationalError, connection, connections
+from django.test import Client, TestCase, TransactionTestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.messaging.models import Conversation, Message
 
@@ -320,9 +326,69 @@ class MessagingTests(TestCase):
         )
 
     def test_conversation_is_reused_between_the_same_pair(self):
-        second, created = Conversation.direct(self.doctor, self.patient_a)
+        second, created = Conversation.direct(self.patient_a, self.doctor)
         self.assertFalse(created)
         self.assertEqual(second.pk, self.thread_doctor_a.pk)
+
+    def test_direct_creation_does_not_reuse_a_thread_with_extra_participants(self):
+        group = Conversation.objects.create()
+        group.participants.set([self.doctor, self.secretary, self.patient_a])
+
+        direct, created = Conversation.direct(self.secretary, self.patient_a)
+
+        self.assertTrue(created)
+        self.assertEqual(
+            set(direct.participants.values_list("pk", flat=True)),
+            {self.secretary.pk, self.patient_a.pk},
+        )
+        self.assertEqual(group.participants.count(), 3)
+
+    def test_reuse_preserves_historical_duplicate_threads_and_messages(self):
+        original = self.thread_doctor_a
+        duplicate = Conversation.objects.create()
+        duplicate.participants.set([self.patient_a, self.doctor])
+        Message.objects.create(
+            conversation=duplicate,
+            sender=self.patient_a,
+            body="Historical duplicate",
+            read_at=timezone.now(),
+        )
+        Conversation.objects.filter(pk=duplicate.pk).update(
+            updated_at=original.updated_at + timedelta(seconds=1)
+        )
+        pair = Conversation.objects.filter(pk__in=[original.pk, duplicate.pk])
+        messages = Message.objects.filter(conversation__in=pair).order_by("pk")
+        previous_conversations = list(pair.order_by("pk").values())
+        previous_messages = list(messages.values())
+
+        reused, created = Conversation.direct(self.patient_a, self.doctor)
+
+        self.assertFalse(created)
+        self.assertEqual(reused.pk, duplicate.pk)
+        self.assertEqual(list(pair.order_by("pk").values()), previous_conversations)
+        self.assertEqual(list(messages.values()), previous_messages)
+        for conversation in pair:
+            self.assertEqual(
+                set(conversation.participants.values_list("pk", flat=True)),
+                {self.patient_a.pk, self.doctor.pk},
+            )
+
+    def test_direct_creation_rolls_back_if_attaching_participants_fails(self):
+        manager = type(self.thread_doctor_a.participants)
+        attach = manager.set
+
+        def attach_then_fail(related, users):
+            attach(related, users)
+            raise OperationalError("Unexpected participant write failure")
+
+        with patch.object(manager, "set", attach_then_fail):
+            with self.assertRaisesMessage(
+                OperationalError, "Unexpected participant write failure"
+            ):
+                Conversation.direct(self.secretary, self.patient_a)
+
+        self.assertEqual(Conversation.objects.count(), 2)
+        self.assertFalse(self.secretary.conversations.exists())
 
     def test_patient_cannot_write_to_another_patient(self):
         """Authorised recipients only (US-15)."""
@@ -468,3 +534,79 @@ class MessagingTests(TestCase):
             content.index("message prive medecin"),
             content.index("Deuxieme message"),
         )
+
+
+class ConcurrentDirectConversationTests(TransactionTestCase):
+    def test_compose_and_reversed_shortcut_share_one_conversation(self):
+        doctor = User.objects.create_user(username="race_doctor", role=User.Role.DOCTOR)
+        patient = User.objects.create_user(username="race_patient", role=User.Role.PATIENT)
+        composer = Client()
+        shortcut = Client()
+        composer.force_login(doctor)
+        shortcut.force_login(patient)
+        shortcut_url = reverse("messaging:start", args=[doctor.pk])
+        composer_opened = Event()
+        release_composer = Event()
+        test_thread = current_thread()
+        direct = Conversation.direct
+
+        def pause_composer(user_a, user_b):
+            result = direct(user_a, user_b)
+            if current_thread() is not test_thread:
+                composer_opened.set()
+                if not release_composer.wait(5):
+                    raise TimeoutError("The competing request did not reach the write lock.")
+            return result
+
+        def compose():
+            try:
+                return composer.post(
+                    reverse("messaging:compose"),
+                    {"recipient": patient.pk, "body": "Original message"},
+                )
+            finally:
+                connections.close_all()
+
+        def release_on_write(execute, sql, params, many, context):
+            if sql.startswith('UPDATE "messaging_conversation"'):
+                release_composer.set()
+            return execute(sql, params, many, context)
+
+        in_memory = connection.is_in_memory_db()
+        with patch.object(Conversation, "direct", side_effect=pause_composer):
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                first = pool.submit(compose)
+                try:
+                    self.assertTrue(composer_opened.wait(5))
+                    with connection.cursor() as cursor:
+                        timeout = cursor.execute("PRAGMA busy_timeout").fetchone()[0]
+                        cursor.execute("PRAGMA busy_timeout = 0")
+                    try:
+                        with self.assertRaises(ValidationError) as blocked:
+                            Conversation.direct(patient, doctor)
+                        self.assertEqual(blocked.exception.code, "conversation_busy")
+                    finally:
+                        with connection.cursor() as cursor:
+                            cursor.execute(f"PRAGMA busy_timeout = {timeout}")
+                    if in_memory:
+                        second = shortcut.post(shortcut_url, HTTP_ACCEPT_LANGUAGE="fr")
+                    else:
+                        with connection.execute_wrapper(release_on_write):
+                            second = shortcut.post(shortcut_url)
+                finally:
+                    release_composer.set()
+                first_response = first.result(timeout=5)
+
+        if in_memory:
+            self.assertContains(second, "Veuillez réessayer.", status_code=503)
+            second = shortcut.post(shortcut_url)
+
+        conversation = Conversation.objects.get()
+        expected = reverse("messaging:thread", args=[conversation.pk])
+        self.assertRedirects(first_response, expected, fetch_redirect_response=False)
+        self.assertRedirects(second, expected, fetch_redirect_response=False)
+        self.assertEqual(
+            set(conversation.participants.values_list("pk", flat=True)),
+            {doctor.pk, patient.pk},
+        )
+        self.assertEqual(conversation.messages.get().body, "Original message")

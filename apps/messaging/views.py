@@ -1,6 +1,6 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
+from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -193,7 +193,9 @@ def start_with(request, pk):
     try:
         conversation = open_direct_conversation(sender=request.user, recipient_id=other.pk)
     except ValidationError as error:
-        return HttpResponseForbidden(
-            error.messages[0], content_type="text/plain; charset=utf-8"
+        return HttpResponse(
+            error.messages[0],
+            status=503 if error.code == "conversation_busy" else 403,
+            content_type="text/plain; charset=utf-8",
         )
     return redirect("messaging:thread", pk=conversation.pk)

@@ -26,7 +26,7 @@ def _active_sender(sender_id):
     return sender
 
 
-def open_direct_conversation(*, sender, recipient_id):
+def _open_direct_conversation(*, sender, recipient_id):
     sender = _active_sender(sender.pk)
     recipient = allowed_recipients(sender).filter(pk=recipient_id).first()
     if recipient is None:
@@ -35,20 +35,28 @@ def open_direct_conversation(*, sender, recipient_id):
     return conversation
 
 
-@transaction.atomic
+def open_direct_conversation(*, sender, recipient_id):
+    with Conversation.serialized_write():
+        return _open_direct_conversation(sender=sender, recipient_id=recipient_id)
+
+
 def send_message(*, sender, body, conversation=None, recipient_id=None):
-    if conversation is None:
-        conversation = open_direct_conversation(sender=sender, recipient_id=recipient_id)
+    write = (
+        Conversation.serialized_write() if conversation is None else transaction.atomic()
+    )
+    with write:
+        if conversation is None:
+            conversation = _open_direct_conversation(sender=sender, recipient_id=recipient_id)
 
-    sender = _active_sender(sender.pk)
-    if not conversation.is_participant(sender):
-        raise PermissionDenied
-    recipients = conversation.other_participants(sender)
-    if not recipients.exists() or recipients.exclude(
-        pk__in=allowed_recipients(sender)
-    ).exists():
-        raise ValidationError(_("A recipient cannot currently receive messages from you."))
+        sender = _active_sender(sender.pk)
+        if not conversation.is_participant(sender):
+            raise PermissionDenied
+        recipients = conversation.other_participants(sender)
+        if not recipients.exists() or recipients.exclude(
+            pk__in=allowed_recipients(sender)
+        ).exists():
+            raise ValidationError(_("A recipient cannot currently receive messages from you."))
 
-    Message.objects.create(conversation=conversation, sender=sender, body=body)
-    conversation.save(update_fields=["updated_at"])
-    return conversation
+        Message.objects.create(conversation=conversation, sender=sender, body=body)
+        conversation.save(update_fields=["updated_at"])
+        return conversation

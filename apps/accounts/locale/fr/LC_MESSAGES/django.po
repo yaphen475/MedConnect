@@ -390,6 +390,9 @@ msgstr "Le message ne peut pas être vide."
 msgid "A recipient cannot currently receive messages from you."
 msgstr "Un destinataire ne peut pas recevoir vos messages pour le moment."
 
+msgid "The conversation is busy. Please try again."
+msgstr "La conversation est en cours de modification. Veuillez réessayer."
+
 msgid "Select a valid choice. This recipient cannot currently receive messages from you."
 msgstr "Sélectionnez un choix valide. Ce destinataire ne peut pas recevoir vos messages pour le moment."
 
