@@ -52,12 +52,10 @@
                     {% trans "Visible by the doctor only." %}
                 </p>
                 <p class="mb-0">{% if patient.medical_notes %}{{ patient.medical_notes }}{% else %}{% trans "No medical note." %}{% endif %}</p>
-                {% if patient.user_id %}
-                    <hr class="border-light border-opacity-10">
-                    <a class="btn btn-sm btn-outline-light" href="{% url 'dossiers:patient_history' patient.pk %}">
-                        <i class="bi bi-clock-history"></i> {% trans "Consult history" %}
-                    </a>
-                {% endif %}
+                <hr class="border-light border-opacity-10">
+                <a class="btn btn-sm btn-outline-light" href="{% url 'dossiers:patient_history' patient.pk %}">
+                    <i class="bi bi-clock-history"></i> {% trans "Consult history" %}
+                </a>
             {% else %}
                 <div class="empty-state text-start">
                     <i class="bi bi-lock"></i>

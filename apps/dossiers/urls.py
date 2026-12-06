@@ -11,7 +11,7 @@ urlpatterns = [
         views.patient_history,
         name="patient_history",
     ),
-    path("reports/<int:pk>/delete/", views.report_delete, name="report_delete"),
+    path("reports/<int:pk>/void/", views.report_void, name="report_void"),
     path("prescriptions/new/", views.prescription_new, name="prescription_new"),
     path("prescriptions/", views.prescriptions, name="prescriptions"),
     path("", views.reports, name="reports"),

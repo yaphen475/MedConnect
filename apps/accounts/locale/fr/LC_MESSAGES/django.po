@@ -357,6 +357,24 @@ msgstr "Nouvelle ordonnance"
 msgid "Medical report deleted."
 msgstr "Compte rendu médical supprimé."
 
+msgid "Medical report voided."
+msgstr "Compte rendu médical invalidé."
+
+msgid "This report has already been voided."
+msgstr "Ce compte rendu a déjà été invalidé."
+
+msgid "Reason for voiding"
+msgstr "Motif de l’invalidation"
+
+msgid "Voided"
+msgstr "Invalidé"
+
+msgid "Void report"
+msgstr "Invalider le compte rendu"
+
+msgid "Voided by %(doctor)s on %(when)s."
+msgstr "Invalidé par %(doctor)s le %(when)s."
+
 #: .\apps\messaging\forms.py:10 .\templates\messaging\compose.html:25
 msgid "Message"
 msgstr "Message"

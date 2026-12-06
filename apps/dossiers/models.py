@@ -23,6 +23,15 @@ class MedicalReport(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    voided_at = models.DateTimeField(null=True, blank=True)
+    voided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="voided_reports",
+    )
+    void_reason = models.CharField(max_length=500, blank=True)
 
     class Meta:
         ordering = ["-consultation_date", "-created_at"]

@@ -23,14 +23,32 @@
     {% for report in reports %}
         <article class="mb-4 pb-4{% if not forloop.last %} border-bottom border-light border-opacity-10{% endif %}">
             <div class="d-flex justify-content-between flex-wrap gap-2">
-                <strong>{{ report.title }}</strong>
+                <strong>
+                    {{ report.title }}
+                    {% if report.voided_at %}<span class="badge bg-warning text-dark">{% trans "Voided" %}</span>{% endif %}
+                </strong>
                 <span class="text-secondary small">{{ report.consultation_date|date:'d/m/Y' }} · {{ report.author.username|default:"" }}</span>
             </div>
             <p class="mb-2 mt-2" style="white-space: pre-wrap;">{{ report.content }}</p>
-            <form method="post" action="{% url 'dossiers:report_delete' report.pk %}" onsubmit="return confirm('{% trans 'Delete this report?' %}');">
-                {% csrf_token %}
-                <button class="btn btn-sm btn-link text-danger p-0" type="submit">{% trans "Delete" %}</button>
-            </form>
+            {% if report.voided_at %}
+                <p class="text-secondary small mb-1">
+                    {% blocktrans with doctor=report.voided_by.username when=report.voided_at|date:"DATETIME_FORMAT" %}Voided by {{ doctor }} on {{ when }}.{% endblocktrans %}
+                </p>
+                <p class="mb-0"><strong>{% trans "Reason for voiding" %}</strong></p>
+                <p class="mb-0" style="white-space: pre-wrap;">{{ report.void_reason }}</p>
+            {% else %}
+                <details>
+                    <summary class="text-danger">{% trans "Void report" %}</summary>
+                    <form class="mt-2" method="post" action="{% url 'dossiers:report_void' report.pk %}">
+                        {% csrf_token %}
+                        <label class="form-label d-block">
+                            {{ void_form.reason.label }}
+                            {{ void_form.reason }}
+                        </label>
+                        <button class="btn btn-sm btn-outline-danger" type="submit">{% trans "Void report" %}</button>
+                    </form>
+                </details>
+            {% endif %}
         </article>
     {% empty %}
         <p class="text-secondary mb-0">{% trans "No consultation recorded for this patient." %}</p>

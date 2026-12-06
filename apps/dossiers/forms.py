@@ -29,6 +29,14 @@ class MedicalReportForm(forms.ModelForm):
         self.fields["content"].label = _("Content")
 
 
+class MedicalReportVoidForm(forms.Form):
+    reason = forms.CharField(
+        label=_("Reason for voiding"),
+        max_length=MedicalReport._meta.get_field("void_reason").max_length,
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 2}),
+    )
+
+
 class PrescriptionForm(forms.ModelForm):
     class Meta:
         model = Prescription

@@ -8,6 +8,7 @@ from django.views.decorators.http import require_POST
 from apps.core.permissions import role_required
 from apps.dossiers.forms import (
     MedicalReportForm,
+    MedicalReportVoidForm,
     PrescriptionForm,
     PrescriptionItemFormSet,
 )
@@ -26,7 +27,7 @@ def reports(request):
     is_doctor = request.user.role == DOCTOR
     queryset = MedicalReport.objects.select_related("patient", "author")
     if not is_doctor:
-        queryset = queryset.filter(patient__user=request.user)
+        queryset = queryset.filter(patient__user=request.user, voided_at__isnull=True)
     context = {
         "reports": queryset,
         "is_doctor": is_doctor,
@@ -39,13 +40,14 @@ def reports(request):
 def patient_history(request, patient_id):
     """US-12: chronological medical history, doctor only (RG-07)."""
     patient = get_object_or_404(Patient, pk=patient_id)
-    reports = patient.medical_reports.order_by(
+    reports = patient.medical_reports.select_related("author", "voided_by").order_by(
         "consultation_date", "created_at"
     )
     prescriptions = patient.prescriptions.all()
     context = {
         "patient": patient,
         "reports": reports,
+        "void_form": MedicalReportVoidForm(auto_id=False),
         "prescriptions": prescriptions,
         "section": "records",
     }
@@ -137,10 +139,23 @@ def prescription_new(request):
 
 @role_required(DOCTOR)
 @require_POST
-def report_delete(request, pk):
-    """Small helper so the doctor can remove a report written by mistake."""
-    report = get_object_or_404(MedicalReport, pk=pk)
-    patient_id = report.patient_id
-    report.delete()
-    messages.info(request, _("Medical report deleted."))
-    return redirect("dossiers:patient_history", patient_id=patient_id)
+def report_void(request, pk):
+    report = get_object_or_404(MedicalReport.objects.only("patient"), pk=pk)
+    form = MedicalReportVoidForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, form.errors["reason"][0])
+    else:
+        now = timezone.now()
+        updated = MedicalReport.objects.filter(
+            pk=report.pk, voided_at__isnull=True
+        ).update(
+            voided_at=now,
+            voided_by=request.user,
+            void_reason=form.cleaned_data["reason"],
+            updated_at=now,
+        )
+        if updated:
+            messages.success(request, _("Medical report voided."))
+        else:
+            messages.warning(request, _("This report has already been voided."))
+    return redirect("dossiers:patient_history", patient_id=report.patient_id)
