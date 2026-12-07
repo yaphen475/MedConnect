@@ -1,0 +1,22 @@
+<section class="module-panel" aria-labelledby="{{ heading_id }}">
+    <h2 class="h5" id="{{ heading_id }}">{{ title }}</h2>
+    {% if appointments %}
+        <ul class="list-group list-group-flush">
+            {% for appointment in appointments %}
+                <li class="list-group-item px-0">
+                    {% if show_patient %}
+                        <div class="fw-semibold text-break">{{ appointment.patient }}</div>
+                    {% endif %}
+                    <div class="d-flex flex-wrap align-items-center gap-2{% if show_status %} justify-content-between{% endif %}">
+                        <span class="{% if show_patient %}small text-secondary{% else %}fw-semibold{% endif %}">{% include "accounts/dashboard_time.html" %}</span>
+                        {% if show_status %}
+                            <span class="badge {% if appointment.is_pending %}text-bg-warning{% elif appointment.is_confirmed %}text-bg-success{% elif appointment.status == 'REFUSE' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ appointment.get_status_display }}</span>
+                        {% endif %}
+                    </div>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="text-secondary mb-0">{{ empty_label }}</p>
+    {% endif %}
+</section>

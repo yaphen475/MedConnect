@@ -1,23 +1,113 @@
-{% extends "accounts/app_layout.html" %}
+{% extends "modules/layout.html" %}
 {% load i18n %}
 
 {% block title %}{% trans "Dashboard | MedConnect" %}{% endblock %}
 
-{% block dashboard_content %}
-<section class="dashboard-heading">
-    <div>
-        <span class="eyebrow">{{ navigation_role_label }} {% trans "workspace" %}</span>
-        <h1>{% blocktrans with username=user.username %}Welcome back, {{ username }}{% endblocktrans %}</h1>
-        <p>{% trans "Access the tools available for your role from one secure place." %}</p>
-    </div>
-    <span class="role-badge"><i class="bi bi-shield-check"></i>{{ navigation_role_label }}</span>
-</section>
+{% block module_content %}
+{% if overview %}
+    <header class="dashboard-heading mb-3">
+        <h1 class="mb-0">{% blocktrans with username=user.username %}Welcome back, {{ username }}{% endblocktrans %}</h1>
+        <span class="role-badge"><i class="bi bi-shield-check" aria-hidden="true"></i>{{ navigation_role_label }}</span>
+    </header>
+
+    <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="{% trans 'Dashboard shortcuts' %}">
+        {% if user.role == 'DOCTOR' or user.role == 'SECRETARY' %}
+            {% if user.role == 'SECRETARY' %}
+                <a class="btn btn-primary" href="{% url 'agenda:requests' %}"><i class="bi bi-calendar-plus" aria-hidden="true"></i> {% trans "Appointment requests" %}</a>
+            {% endif %}
+            <a class="btn {% if user.role == 'DOCTOR' %}btn-primary{% else %}btn-outline-primary{% endif %}" href="{% url 'agenda:view' %}"><i class="bi bi-calendar-week" aria-hidden="true"></i> {% trans "Cabinet schedule" %}</a>
+            {% if user.role == 'DOCTOR' %}
+                <a class="btn btn-outline-primary" href="{% url 'dossiers:reports' %}"><i class="bi bi-file-medical" aria-hidden="true"></i> {% trans "Medical reports" %}</a>
+            {% endif %}
+        {% elif user.role == 'PATIENT' %}
+            <a class="btn btn-primary" href="{% url 'agenda:my' %}"><i class="bi bi-calendar-check" aria-hidden="true"></i> {% trans "My appointments" %}</a>
+        {% elif user.role == 'ADMIN' %}
+            <a class="btn btn-primary" href="{% url 'accounts:users' %}"><i class="bi bi-people" aria-hidden="true"></i> {% trans "Manage user accounts" %}</a>
+        {% endif %}
+    </nav>
+
+    {% trans "No upcoming confirmed appointments." as upcoming_empty %}
+    {% trans "Pending appointment requests" as pending_label %}
+    {% if user.role == 'DOCTOR' %}
+        {% trans "Upcoming appointments" as upcoming_title %}
+        {% trans "Future confirmed appointments" as future_label %}
+        <div class="row g-3 mb-4 align-items-start">
+            <div class="col-12 col-md-4">
+                {% include "accounts/dashboard_stat.html" with label=future_label value=overview.future_count only %}
+            </div>
+            <div class="col-12 col-md-8">
+                {% include "accounts/dashboard_appointments.html" with heading_id="upcoming-title" title=upcoming_title appointments=overview.upcoming_appointments empty_label=upcoming_empty show_patient=True only %}
+            </div>
+        </div>
+    {% elif user.role == 'SECRETARY' %}
+        {% trans "Today's confirmed appointments" as today_title %}
+        {% trans "No confirmed appointments today." as today_empty %}
+        {% trans "Confirmed appointments after today" as upcoming_title %}
+        <div class="row g-3 mb-4 align-items-start">
+            <div class="col-12 col-xl-3">
+                {% include "accounts/dashboard_stat.html" with label=pending_label value=overview.pending_count only %}
+            </div>
+            <div class="col-12 col-md-6 col-xl">
+                {% include "accounts/dashboard_appointments.html" with heading_id="today-title" title=today_title appointments=overview.today_appointments empty_label=today_empty show_patient=True only %}
+            </div>
+            <div class="col-12 col-md-6 col-xl">
+                {% include "accounts/dashboard_appointments.html" with heading_id="upcoming-title" title=upcoming_title appointments=overview.upcoming_appointments empty_label=upcoming_empty show_patient=True only %}
+            </div>
+        </div>
+    {% elif user.role == 'PATIENT' %}
+        {% trans "Recent appointment requests" as recent_title %}
+        {% trans "No recent appointment requests." as recent_empty %}
+        <div class="row g-3 mb-4">
+            <div class="col-12 col-md-5 d-flex flex-column gap-3">
+                <section class="module-panel" aria-labelledby="next-appointment-title">
+                    <h2 class="h5" id="next-appointment-title">{% trans "Next confirmed appointment" %}</h2>
+                    {% if overview.next_appointment %}
+                        <p class="fw-semibold mb-0">{% include "accounts/dashboard_time.html" with appointment=overview.next_appointment only %}</p>
+                    {% else %}
+                        <p class="text-secondary mb-0">{{ upcoming_empty }}</p>
+                    {% endif %}
+                </section>
+                {% include "accounts/dashboard_stat.html" with label=pending_label value=overview.pending_count only %}
+            </div>
+            <div class="col-12 col-md-7">
+                {% include "accounts/dashboard_appointments.html" with heading_id="recent-requests-title" title=recent_title appointments=overview.recent_requests empty_label=recent_empty show_status=True only %}
+            </div>
+        </div>
+    {% elif user.role == 'ADMIN' %}
+        {% trans "Active user accounts" as active_label %}
+        {% trans "Inactive user accounts" as inactive_label %}
+        <div class="row g-3 mb-4">
+            <div class="col-12 col-md-5">
+                <div class="row g-3">
+                    <div class="col-6">
+                        {% include "accounts/dashboard_stat.html" with label=active_label value=overview.active_count only %}
+                    </div>
+                    <div class="col-6">
+                        {% include "accounts/dashboard_stat.html" with label=inactive_label value=overview.inactive_count only %}
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-md-7">
+                <section class="module-panel" aria-labelledby="role-counts-title">
+                    <h2 class="h5" id="role-counts-title">{% trans "Accounts by role" %}</h2>
+                    <dl class="list-group list-group-flush mb-0">
+                        {% for label, count in overview.role_counts %}
+                            <div class="list-group-item px-0 d-flex justify-content-between gap-2">
+                                <dt class="fw-normal">{{ label }}</dt>
+                                <dd class="fw-semibold mb-0">{{ count }}</dd>
+                            </div>
+                        {% endfor %}
+                    </dl>
+                </section>
+            </div>
+        </div>
+    {% endif %}
+{% endif %}
 
 <section aria-labelledby="workspace-title">
     <div class="section-heading">
         <div>
             <h2 id="workspace-title">{% trans "Your workspace" %}</h2>
-            <p>{% trans "Additional healthcare management modules will become available here." %}</p>
         </div>
     </div>
 

@@ -19,6 +19,14 @@
   padding: 1.5rem;
 }
 
+.module-panel.dashboard-stat {
+  padding: 1rem;
+}
+
+.dashboard-stat dd {
+  font-variant-numeric: tabular-nums;
+}
+
 .module-divider {
   --bs-border-color: var(--medconnect-divider);
   border-color: var(--medconnect-divider);

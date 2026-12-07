@@ -5,6 +5,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from apps.accounts.dashboard import dashboard_overview
 from apps.accounts.forms import AccountCreationForm, AccountEditForm
 from apps.accounts.models import User
 from apps.accounts.services import admin_account_write, validate_account_access_change
@@ -22,7 +23,7 @@ def dashboard(request):
     return render(
         request,
         "accounts/dashboard.html",
-        {"section": "dashboard"},
+        {"section": "dashboard", "overview": dashboard_overview(request.user)},
     )
 
 

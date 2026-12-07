@@ -547,8 +547,8 @@ msgstr "%(role_label)s — espace de travail"
 
 #: .\templates\accounts\dashboard.html:10
 #, python-format
-msgid "Welcome back, %(user.username)s"
-msgstr "Content de vous revoir, %(user.username)s"
+msgid "Welcome back, %(username)s"
+msgstr "Content de vous revoir, %(username)s"
 
 #: .\templates\accounts\dashboard.html:11
 msgid "Access the tools available for your role from one secure place."
@@ -1247,3 +1247,120 @@ msgstr "Vous ne pouvez pas désactiver votre propre compte administrateur ni mod
 
 msgid "The role cannot change because this account is linked to protected records."
 msgstr "Le rôle ne peut pas être modifié, car ce compte est lié à des données protégées."
+
+msgid "Dashboard shortcuts"
+msgstr "Raccourcis du tableau de bord"
+
+msgid "Manage user accounts"
+msgstr "Gérer les comptes utilisateurs"
+
+msgid "No upcoming confirmed appointments."
+msgstr "Aucun rendez-vous confirmé à venir."
+
+msgid "Pending appointment requests"
+msgstr "Demandes de rendez-vous en attente"
+
+msgid "Upcoming appointments"
+msgstr "Prochains rendez-vous"
+
+msgid "Future confirmed appointments"
+msgstr "Rendez-vous confirmés à venir"
+
+msgid "Today's confirmed appointments"
+msgstr "Rendez-vous confirmés aujourd’hui"
+
+msgid "No confirmed appointments today."
+msgstr "Aucun rendez-vous confirmé aujourd’hui."
+
+msgid "Confirmed appointments after today"
+msgstr "Rendez-vous confirmés à partir de demain"
+
+msgid "Recent appointment requests"
+msgstr "Demandes de rendez-vous récentes"
+
+msgid "No recent appointment requests."
+msgstr "Aucune demande de rendez-vous récente."
+
+msgid "Next confirmed appointment"
+msgstr "Prochain rendez-vous confirmé"
+
+msgid "Active user accounts"
+msgstr "Comptes utilisateurs actifs"
+
+msgid "Inactive user accounts"
+msgstr "Comptes utilisateurs inactifs"
+
+msgid "Accounts by role"
+msgstr "Comptes par rôle"
+
+msgid "Open module"
+msgstr "Ouvrir le module"
+
+msgid "Soon"
+msgstr "Bientôt"
+
+msgid "Language"
+msgstr "Langue"
+
+msgid "Select language"
+msgstr "Choisir la langue"
+
+msgid "Cabinet Schedule"
+msgstr "Planning du cabinet"
+
+msgid "My File"
+msgstr "Ma fiche"
+
+msgid "My Medical Reports"
+msgstr "Mes comptes rendus médicaux"
+
+msgid "My Prescriptions"
+msgstr "Mes ordonnances"
+
+msgid "Open the administrative assistant."
+msgstr "Ouvrir l’assistant administratif."
+
+msgid "Application settings will be available here."
+msgstr "Les paramètres de l’application seront disponibles ici."
+
+msgid "Open patient files and clinical information."
+msgstr "Consulter les fiches patients et les informations cliniques."
+
+msgid "Review the cabinet appointment schedule."
+msgstr "Consulter le planning des rendez-vous du cabinet."
+
+msgid "Review and maintain medical reports."
+msgstr "Consulter et tenir à jour les comptes rendus médicaux."
+
+msgid "Review and prepare prescriptions."
+msgstr "Consulter et préparer des ordonnances."
+
+msgid "Open secure conversations."
+msgstr "Ouvrir les conversations sécurisées."
+
+msgid "Ask the administrative assistant for guidance."
+msgstr "Demander conseil à l’assistant administratif."
+
+msgid "Open patient administrative files."
+msgstr "Consulter les fiches administratives des patients."
+
+msgid "Manage the cabinet appointment schedule."
+msgstr "Gérer le planning des rendez-vous du cabinet."
+
+msgid "Review pending appointment requests."
+msgstr "Examiner les demandes de rendez-vous en attente."
+
+msgid "Open your personal patient file."
+msgstr "Consulter votre fiche patient."
+
+msgid "Choose an available appointment slot."
+msgstr "Choisir un créneau de rendez-vous disponible."
+
+msgid "Review your appointment history and requests."
+msgstr "Consulter votre historique de rendez-vous et vos demandes."
+
+msgid "Review your available medical reports."
+msgstr "Consulter vos comptes rendus médicaux disponibles."
+
+msgid "Review your available prescriptions."
+msgstr "Consulter vos ordonnances disponibles."
