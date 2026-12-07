@@ -39,10 +39,6 @@ msgstr "Patient"
 msgid "Users"
 msgstr "Utilisateurs"
 
-#: .\apps\accounts\views.py:11
-msgid "Settings"
-msgstr "Paramètres"
-
 #: .\apps\accounts\views.py:15
 msgid "Appointments"
 msgstr "Rendez-vous"
@@ -1358,9 +1354,6 @@ msgstr "Mes ordonnances"
 
 msgid "Open the administrative assistant."
 msgstr "Ouvrir l’assistant administratif."
-
-msgid "Application settings will be available here."
-msgstr "Les paramètres de l’application seront disponibles ici."
 
 msgid "Open patient files and clinical information."
 msgstr "Consulter les fiches patients et les informations cliniques."

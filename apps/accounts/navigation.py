@@ -29,12 +29,6 @@ NAVIGATION_BY_ROLE = {
             "url_name": "accounts:users",
             "description": _("Manage user accounts and roles."),
         },
-        {
-            "label": _("Settings"),
-            "icon": "bi-gear",
-            "section": "settings",
-            "description": _("Application settings will be available here."),
-        },
     ),
     User.Role.DOCTOR: (
         {

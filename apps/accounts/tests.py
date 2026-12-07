@@ -177,7 +177,6 @@ class AuthenticationTests(TestCase):
             user_model.Role.ADMIN: (
                 ("Assistant", "chatbot:chat"),
                 ("Users", "accounts:users"),
-                ("Settings", None),
             ),
             user_model.Role.DOCTOR: (
                 ("Patients", "patients:list"),
@@ -222,21 +221,16 @@ class AuthenticationTests(TestCase):
                 )
                 for label, url_name in items:
                     self.assertContains(response, label)
-                    if url_name:
-                        url = reverse(url_name)
-                        self.assertContains(
-                            response,
-                            f'class="module-card module-card-link h-100" href="{url}"',
-                            html=False,
-                        )
-                        target = self.client.get(url)
-                        self.assertNotIn(target.status_code, (403, 404))
-                expected_soon = sum(url_name is None for label, url_name in items)
-                self.assertContains(
-                    response,
-                    "Coming soon",
-                    count=expected_soon,
-                )
+                    url = reverse(url_name)
+                    self.assertContains(response, f'class="sidebar-link" href="{url}"')
+                    self.assertContains(
+                        response, f'class="module-card module-card-link h-100" href="{url}"'
+                    )
+                    target = self.client.get(url)
+                    self.assertNotIn(target.status_code, (403, 404))
+                self.assertNotContains(response, "Coming soon")
+                if role == user_model.Role.ADMIN:
+                    self.assertNotContains(response, "Settings")
 
     def test_unauthorized_module_access_returns_forbidden(self):
         user_model = get_user_model()

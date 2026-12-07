@@ -5,6 +5,15 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 
 
+def demo_accounts(user_model):
+    return (
+        ("admin_demo", user_model.Role.ADMIN),
+        ("doctor_demo", user_model.Role.DOCTOR),
+        ("secretary_demo", user_model.Role.SECRETARY),
+        ("patient_demo", user_model.Role.PATIENT),
+    )
+
+
 class Command(BaseCommand):
     help = "Create or update development demo users"
 
@@ -17,14 +26,7 @@ class Command(BaseCommand):
             raise CommandError("Set MEDCONNECT_DEMO_PASSWORD before running this command.")
 
         user_model = get_user_model()
-        demo_users = (
-            ("admin_demo", user_model.Role.ADMIN),
-            ("doctor_demo", user_model.Role.DOCTOR),
-            ("secretary_demo", user_model.Role.SECRETARY),
-            ("patient_demo", user_model.Role.PATIENT),
-        )
-
-        for username, role in demo_users:
+        for username, role in demo_accounts(user_model):
             user, created = user_model.objects.get_or_create(
                 username=username,
                 defaults={"role": role},

@@ -39,10 +39,6 @@ msgstr "Patient"
 msgid "Users"
 msgstr ""
 
-#: .\apps\accounts\views.py:11
-msgid "Settings"
-msgstr ""
-
 #: .\apps\accounts\views.py:15
 msgid "Appointments"
 msgstr ""
