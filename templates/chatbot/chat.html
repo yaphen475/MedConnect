@@ -7,7 +7,6 @@
 {% block module_content %}
 <section class="dashboard-heading">
     <div>
-        <span class="eyebrow">{% trans "Innovation 2 — RAG" %}</span>
         <h1>{% trans "Cabinet assistant" %}</h1>
         <p>{% trans "Answers are built from the cabinet documentary base; the sources used are displayed." %}</p>
     </div>
@@ -51,7 +50,7 @@
         <form method="post" action="{% url 'chatbot:chat' %}">
             {% csrf_token %}
             <div class="d-flex gap-2">
-                <input class="form-control" type="text" name="question" maxlength="300" placeholder="{% trans 'Your question…' %}" aria-label="{% trans 'Your question…' %}" autocomplete="off" required>
+                <input class="form-control" type="text" name="question" maxlength="{{ max_question_length }}" placeholder="{% trans 'Your question…' %}" aria-label="{% trans 'Your question…' %}" autocomplete="off" required>
                 <button class="btn btn-primary d-inline-flex align-items-center gap-2" type="submit">
                     <i class="bi bi-send"></i> {% trans "Ask" %}
                 </button>

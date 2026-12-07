@@ -37,7 +37,7 @@ python manage.py test
 | Patient history | `/dossiers/patient/<id>/` | Doctor | US-12 |
 | Prescriptions | `/dossiers/prescriptions/` | Doctor, Patient (own) | US-13, US-14 |
 | Messaging | `/messaging/` | Doctor, Secretary, Patient (admin excluded) | US-15, US-16, US-17, RG-11/12 |
-| Assistant (RAG) | `/chatbot/` | Everyone | US-19, RG-13 |
+| Documentary assistant | `/chatbot/` | Everyone | US-19, RG-13 |
 
 ## Architecture
 
@@ -64,7 +64,9 @@ python manage.py test
 * RG-11: only conversation participants read a thread.
 * RG-12: the technical administrator has no access to patient data, medical
   records or message content (403).
-* RG-13: the assistant refuses diagnostic questions and displays its sources.
+* RG-13: the assistant refuses recognized medical advice, diagnosis, and
+  prescription requests. It quotes approved FAQ entries and cites the entries
+  used in the response.
 
 ## Known integration point (for the team)
 

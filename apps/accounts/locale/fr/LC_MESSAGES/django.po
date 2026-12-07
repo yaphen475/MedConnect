@@ -204,101 +204,116 @@ msgstr "Seul un rendez-vous confirmé peut être annulé."
 msgid "Appointment cancelled, the slot is available again."
 msgstr "Rendez-vous annulé, le créneau est de nouveau libre."
 
-#: .\apps\chatbot\knowledge.py:18
 msgid "Horaires du cabinet"
 msgstr "Horaires du cabinet"
 
-#: .\apps\chatbot\knowledge.py:37
-msgid "Le cabinet est ouvert du lundi au vendredi, de 9h00 a 17h00. Les rendez-vous sont proposés par créneaux de 30 minutes. Le cabinet est fermé le samedi et le dimanche."
-msgstr "Le cabinet est ouvert du lundi au vendredi, de 9h00 a 17h00. Les rendez-vous sont proposés par créneaux de 30 minutes. Le cabinet est fermé le samedi et le dimanche."
+msgid "Le cabinet est ouvert du lundi au vendredi, de 9 h à 17 h (heure de Paris). Les créneaux durent 30 minutes. Le cabinet est fermé le samedi et le dimanche."
+msgstr "Le cabinet est ouvert du lundi au vendredi, de 9 h à 17 h (heure de Paris). Les créneaux durent 30 minutes. Le cabinet est fermé le samedi et le dimanche."
 
-#: .\apps\chatbot\knowledge.py:44
 msgid "Demander un rendez-vous"
 msgstr "Demander un rendez-vous"
 
-#: .\apps\chatbot\knowledge.py:65
-msgid "Connectez-vous à votre espace patient puis ouvrez « Request an appointment ». Les créneaux libres sont détectés automatiquement : choisissez un créneau et envoyez votre demande. Votre demande reste « En attente » : seule la secrétaire la confirme. Une demande n'est pas une réservation définitive."
-msgstr "Connectez-vous à votre espace patient puis ouvrez « Request an appointment ». Les créneaux libres sont détectés automatiquement : choisissez un créneau et envoyez votre demande. Votre demande reste « En attente » : seule la secrétaire la confirme. Une demande n'est pas une réservation définitive."
+msgid "Connectez-vous avec votre compte patient, ouvrez « Demander un rendez-vous », choisissez un créneau libre et envoyez votre demande. Elle reste en attente jusqu’à la décision de la secrétaire."
+msgstr "Connectez-vous avec votre compte patient, ouvrez « Demander un rendez-vous », choisissez un créneau libre et envoyez votre demande. Elle reste en attente jusqu’à la décision de la secrétaire."
 
-#: .\apps\chatbot\knowledge.py:74
+msgid "Les patients envoient leurs demandes depuis leur espace patient. Ouvrez « Demandes de rendez-vous » pour les traiter. Vous pouvez aussi ajouter directement un rendez-vous confirmé depuis « Planning du cabinet »."
+msgstr "Les patients envoient leurs demandes depuis leur espace patient. Ouvrez « Demandes de rendez-vous » pour les traiter. Vous pouvez aussi ajouter directement un rendez-vous confirmé depuis « Planning du cabinet »."
+
+msgid "Les patients demandent un rendez-vous depuis leur espace patient. La secrétaire traite les demandes. Consultez « Planning du cabinet » pour voir les rendez-vous."
+msgstr "Les patients demandent un rendez-vous depuis leur espace patient. La secrétaire traite les demandes. Consultez « Planning du cabinet » pour voir les rendez-vous."
+
 msgid "Suivre mes demandes et rendez-vous"
 msgstr "Suivre mes demandes et rendez-vous"
 
-#: .\apps\chatbot\knowledge.py:93
-msgid "Ouvrez « My appointments » : chaque demande affiche son statut (En attente, Confirmé, Refusé ou Annulé). Une confirmation ou un refus apparaît automatiquement dans votre espace personnel."
-msgstr "Ouvrez « My appointments » : chaque demande affiche son statut (En attente, Confirmé, Refusé ou Annulé). Une confirmation ou un refus apparaît automatiquement dans votre espace personnel."
+msgid "Ouvrez « Mes rendez-vous » pour consulter vos rendez-vous et l’état de vos demandes. Les statuts sont « En attente », « Confirmé », « Refusé » et « Annulé »."
+msgstr "Ouvrez « Mes rendez-vous » pour consulter vos rendez-vous et l’état de vos demandes. Les statuts sont « En attente », « Confirmé », « Refusé » et « Annulé »."
 
-#: .\apps\chatbot\knowledge.py:100
+msgid "Ouvrez « Demandes de rendez-vous » pour voir les demandes en attente et les décisions récentes. Les rendez-vous d’une journée sont visibles dans « Planning du cabinet »."
+msgstr "Ouvrez « Demandes de rendez-vous » pour voir les demandes en attente et les décisions récentes. Les rendez-vous d’une journée sont visibles dans « Planning du cabinet »."
+
+msgid "Ouvrez « Planning du cabinet » et choisissez une date pour consulter les rendez-vous et leurs statuts. La secrétaire traite les demandes."
+msgstr "Ouvrez « Planning du cabinet » et choisissez une date pour consulter les rendez-vous et leurs statuts. La secrétaire traite les demandes."
+
 msgid "Retrouver mes ordonnances"
 msgstr "Retrouver mes ordonnances"
 
-#: .\apps\chatbot\knowledge.py:113
-msgid "Depuis votre espace patient, ouvrez « My prescriptions » : vous voyez uniquement vos propres ordonnances, datées et signées par votre médecin. Les documents présentés sont des démonstrations sans valeur médicale. Votre médecin rédige une nouvelle ordonnance depuis l'espace Prescriptions."
-msgstr "Depuis votre espace patient, ouvrez « My prescriptions » : vous voyez uniquement vos propres ordonnances, datées et signées par votre médecin. Les documents présentés sont des démonstrations sans valeur médicale. Votre médecin rédige une nouvelle ordonnance depuis l'espace Prescriptions."
+msgid "Ouvrez « Mes ordonnances » dans votre espace patient. Seules vos propres ordonnances y sont affichées. Ces documents de démonstration n’ont pas de valeur médicale."
+msgstr "Ouvrez « Mes ordonnances » dans votre espace patient. Seules vos propres ordonnances y sont affichées. Ces documents de démonstration n’ont pas de valeur médicale."
 
-#: .\apps\chatbot\knowledge.py:122
+msgid "Ouvrez « Ordonnances » pour consulter les ordonnances de démonstration enregistrées pour les patients du cabinet."
+msgstr "Ouvrez « Ordonnances » pour consulter les ordonnances de démonstration enregistrées pour les patients du cabinet."
+
 msgid "Comptes rendus de consultation"
 msgstr "Comptes rendus de consultation"
 
-#: .\apps\chatbot\knowledge.py:136
-msgid "Le médecin rédige un compte rendu après chaque consultation : il est enregistré dans l'historique du patient, présenté de manière chronologique. Seul le médecin y accède : la secrétaire et l'administrateur technique n'ont aucun accès aux données médicales."
-msgstr "Le médecin rédige un compte rendu après chaque consultation : il est enregistré dans l'historique du patient, présenté de manière chronologique. Seul le médecin y accède : la secrétaire et l'administrateur technique n'ont aucun accès aux données médicales."
+msgid "Ouvrez « Mes comptes rendus médicaux ». Vous pouvez y consulter vos propres comptes rendus de consultation disponibles."
+msgstr "Ouvrez « Mes comptes rendus médicaux ». Vous pouvez y consulter vos propres comptes rendus de consultation disponibles."
 
-#: .\apps\chatbot\knowledge.py:145
+msgid "Ouvrez « Dossiers médicaux » pour consulter les comptes rendus. L’historique d’une fiche patient présente ses comptes rendus par date de consultation."
+msgstr "Ouvrez « Dossiers médicaux » pour consulter les comptes rendus. L’historique d’une fiche patient présente ses comptes rendus par date de consultation."
+
 msgid "Contacter la secrétaire"
 msgstr "Contacter la secrétaire"
 
-#: .\apps\chatbot\knowledge.py:160
-msgid "Utilisez la messagerie interne : ouvrez « New message », sélectionnez la secrétaire et envoyez votre message. La secrétaire reçoit votre message et vous répond dans le même fil. Seuls les participants d'une conversation peuvent la lire."
-msgstr "Utilisez la messagerie interne : ouvrez « New message », sélectionnez la secrétaire et envoyez votre message. La secrétaire reçoit votre message et vous répond dans le même fil. Seuls les participants d'une conversation peuvent la lire."
+msgid "Dans « Messagerie », choisissez « Nouveau message », sélectionnez une secrétaire parmi les destinataires proposés et envoyez votre message. Seuls les participants peuvent lire la conversation."
+msgstr "Dans « Messagerie », choisissez « Nouveau message », sélectionnez une secrétaire parmi les destinataires proposés et envoyez votre message. Seuls les participants peuvent lire la conversation."
 
-#: .\apps\chatbot\knowledge.py:168
+msgid "Dans « Messagerie », choisissez « Nouveau message ». Pour joindre une autre secrétaire, sélectionnez-la si elle figure parmi les destinataires proposés."
+msgstr "Dans « Messagerie », choisissez « Nouveau message ». Pour joindre une autre secrétaire, sélectionnez-la si elle figure parmi les destinataires proposés."
+
 msgid "Confidentialité et rôles"
 msgstr "Confidentialité et rôles"
 
-#: .\apps\chatbot\knowledge.py:186
-msgid "Chaque profil accède uniquement à ses droits : le médecin aux données médicales, la secrétaire aux données administratives, le patient à ses propres informations. L'administrateur technique gère les comptes mais n'a aucun accès automatique aux données médicales ni au contenu des messages."
-msgstr "Chaque profil accède uniquement à ses droits : le médecin aux données médicales, la secrétaire aux données administratives, le patient à ses propres informations. L'administrateur technique gère les comptes mais n'a aucun accès automatique aux données médicales ni au contenu des messages."
+msgid "Le médecin a accès aux données médicales utiles à son travail. La secrétaire consulte les données administratives nécessaires à l’accueil. Le patient accède à ses propres informations. L’administrateur technique gère les comptes et leurs rôles sans accéder aux dossiers médicaux ni à la messagerie interne."
+msgstr "Le médecin a accès aux données médicales utiles à son travail. La secrétaire consulte les données administratives nécessaires à l’accueil. Le patient accède à ses propres informations. L’administrateur technique gère les comptes et leurs rôles sans accéder aux dossiers médicaux ni à la messagerie interne."
 
-#: .\apps\chatbot\knowledge.py:195
 msgid "Confirmation et annulation"
 msgstr "Confirmation et annulation"
 
-#: .\apps\chatbot\knowledge.py:210
-msgid "Seule la secrétaire confirme ou refuse une demande de rendez-vous. Un rendez-vous confirmé rend son créneau indisponible et un créneau ne peut accueillir qu'un seul rendez-vous confirmé. Annuler un rendez-vous confirmé rend le créneau à nouveau libre."
-msgstr "Seule la secrétaire confirme ou refuse une demande de rendez-vous. Un rendez-vous confirmé rend son créneau indisponible et un créneau ne peut accueillir qu'un seul rendez-vous confirmé. Annuler un rendez-vous confirmé rend le créneau à nouveau libre."
+msgid "La secrétaire confirme ou refuse les demandes de rendez-vous. Pour demander une annulation, contactez la secrétaire dans « Messagerie »."
+msgstr "La secrétaire confirme ou refuse les demandes de rendez-vous. Pour demander une annulation, contactez la secrétaire dans « Messagerie »."
 
-#: .\apps\chatbot\knowledge.py:219
+msgid "Confirmez ou refusez une demande dans « Demandes de rendez-vous ». Pour annuler un rendez-vous confirmé, utilisez « Planning du cabinet ». Un créneau à venir redevient alors disponible."
+msgstr "Confirmez ou refusez une demande dans « Demandes de rendez-vous ». Pour annuler un rendez-vous confirmé, utilisez « Planning du cabinet ». Un créneau à venir redevient alors disponible."
+
+msgid "La secrétaire confirme ou refuse les demandes et peut annuler les rendez-vous confirmés. Consultez « Planning du cabinet » pour voir le statut des rendez-vous."
+msgstr "La secrétaire confirme ou refuse les demandes et peut annuler les rendez-vous confirmés. Consultez « Planning du cabinet » pour voir le statut des rendez-vous."
+
 msgid "Je ne peux pas répondre à cette question : l'assistant ne fournit jamais de diagnostic, de conseil médical ni de prescription. Pour un avis médical, contactez votre médecin ou la secrétaire du cabinet."
 msgstr "Je ne peux pas répondre à cette question : l'assistant ne fournit jamais de diagnostic, de conseil médical ni de prescription. Pour un avis médical, contactez votre médecin ou la secrétaire du cabinet."
 
-#: .\apps\chatbot\knowledge.py:226
-msgid "Je n'ai pas trouvé de document correspondant à votre question. Essayez par exemple : « Quels sont les horaires d'ouverture ? », « Comment demander un rendez-vous ? », « Comment retrouver mes ordonnances ? » ou « Comment contacter la secrétaire ? »."
-msgstr "Je n'ai pas trouvé de document correspondant à votre question. Essayez par exemple : « Quels sont les horaires d'ouverture ? », « Comment demander un rendez-vous ? », « Comment retrouver mes ordonnances ? » ou « Comment contacter la secrétaire ? »."
-
-#: .\apps\chatbot\knowledge.py:233
 msgid "D'après la base documentaire du cabinet, voici l'information utile :"
 msgstr "D'après la base documentaire du cabinet, voici l'information utile :"
 
-#: .\apps\chatbot\views.py:13
+msgid "Je n'ai pas trouvé assez d'informations dans les documents du cabinet pour répondre à votre question. Essayez de poser une question précise sur le fonctionnement du cabinet."
+msgstr "Je n'ai pas trouvé assez d'informations dans les documents du cabinet pour répondre à votre question. Essayez de poser une question précise sur le fonctionnement du cabinet."
+
 msgid "Quels sont les horaires d'ouverture du cabinet ?"
 msgstr "Quels sont les horaires d'ouverture du cabinet ?"
 
-#: .\apps\chatbot\views.py:14
 msgid "Comment demander un rendez-vous ?"
 msgstr "Comment demander un rendez-vous ?"
 
-#: .\apps\chatbot\views.py:15
 msgid "Comment retrouver mes ordonnances ?"
 msgstr "Comment retrouver mes ordonnances ?"
 
-#: .\apps\chatbot\views.py:16
-msgid "Comment contacter la secretaire ?"
-msgstr "Comment contacter la secretaire ?"
+msgid "Comment contacter la secrétaire ?"
+msgstr "Comment contacter la secrétaire ?"
 
-#: .\apps\chatbot\views.py:39
+msgid "Quelles sont les règles de confidentialité ?"
+msgstr "Quelles sont les règles de confidentialité ?"
+
+msgid "Où consulter les comptes rendus médicaux ?"
+msgstr "Où consulter les comptes rendus médicaux ?"
+
+msgid "Comment confirmer une demande de rendez-vous ?"
+msgstr "Comment confirmer une demande de rendez-vous ?"
+
 msgid "Please type a question."
 msgstr "Veuillez saisir une question."
+
+msgid "Please keep your question to %(limit)s characters or fewer."
+msgstr "La question doit contenir au maximum %(limit)s caractères."
 
 #: .\apps\dossiers\forms.py:27
 msgid "Consultation date"
@@ -807,10 +822,6 @@ msgstr "Assistant | MedConnect"
 #: .\templates\chatbot\chat.html:5 .\templates\modules\layout.html:86
 msgid "Assistant"
 msgstr "Assistant"
-
-#: .\templates\chatbot\chat.html:10
-msgid "Innovation 2 — RAG"
-msgstr "Innovation 2 — RAG"
 
 #: .\templates\chatbot\chat.html:11
 msgid "Cabinet assistant"

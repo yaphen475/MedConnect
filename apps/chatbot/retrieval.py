@@ -1,185 +1,116 @@
-"""Lightweight retrieval for the assistant (US-19 — RAG approach).
-
-``answer(question)`` retrieves the documents that best match the question
-(term matching with weights) and builds the answer from their content,
-returning the sources used — like a minimal RAG pipeline (retrieve → read),
-implemented offline so the demonstration never depends on an API key.
-"""
-
 import re
 import unicodedata
 
-from apps.chatbot.knowledge import DOCS, FALLBACK, INTRO, REFUSAL
-
-STOPWORDS = {
-    "les",
-    "une",
-    "est",
-    "sur",
-    "dans",
-    "pour",
-    "avec",
-    "quoi",
-    "comment",
-    "quel",
-    "quelle",
-    "quelles",
-    "quels",
-    "pourquoi",
-    "vous",
-    "mon",
-    "mes",
-    "ma",
-    "mes",
-    "du",
-    "de",
-    "la",
-    "le",
-    "un",
-    "et",
-    "qui",
-    "que",
-    "quel",
-    "au",
-    "aux",
-    "par",
-    "peut",
-    "puis",
-    "cette",
-    "ces",
-    "comment",
-    # English stopwords (bilingual questions).
-    "the",
-    "and",
-    "for",
-    "with",
-    "what",
-    "when",
-    "how",
-    "does",
-    "you",
-    "your",
-    "can",
-    "from",
-    "this",
-    "that",
-    "are",
-    "have",
-    "has",
-    "not",
-    "any",
-    "please",
-    "tell",
-    "about",
-}
-
-DIAGNOSIS_TERMS = {
-    "diagnostic",
-    "diagnostique",
-    "diagnostiquer",
-    "maladie",
-    "maladies",
-    "ai-je",
-    "suis-je",
-    "symptome",
-    "symptomes",
-    "prescrire",
-    "traitement",
-    "soigner",
-    "guerir",
-    # English safety terms (RG-13 applies in every language).
-    "diagnosis",
-    "diagnose",
-    "disease",
-    "diseases",
-    "symptom",
-    "symptoms",
-    "treatment",
-    "treatments",
-    "prescribe",
-    "prescribing",
-    "cure",
-    "heal",
-    "healing",
-    "am-i",
-}
+from apps.chatbot.knowledge import DOCS, FALLBACK, INTRO, REFUSAL, Role
+from apps.chatbot.safety import is_medical_request
 
 
-def _tokens(text):
-    text = unicodedata.normalize("NFKD", text.lower()).encode(
-        "ascii", "ignore"
-    ).decode("ascii")
-    words = re.findall(r"[a-z0-9]+", text)
-    return [w for w in words if len(w) > 2 and w not in STOPWORDS]
+WORDS = re.compile(r"[a-z0-9]+")
+CLAUSE_BOUNDARIES = re.compile(r"[;,.?!\n]+|\b(?:and|et|ainsi que)\b")
+FILLER = frozenset(
+    (
+        "a about am an any are as at be by can could did do does for from had has "
+        "have hello hi how i if in is it its like me my of on or our please s should "
+        "some "
+        "tell thank thanks that the their there these they this to use was what "
+        "which will with would you your "
+        "afin ai au aux avec bonjour ca ce ces cet cette comment d dans de des "
+        "dites du elle en est il j je l la le les leur lui m ma me merci mes moi "
+        "mon ne nos notre nous on oubien par pas peut peuvent pouvez pour puis "
+        "qu que quel quelle quelles quels s sa se ses si sont son souhaite souhaiterais "
+        "sur svp t te un une veuillez veut vos votre voudriez voudrais vous y"
+    ).split()
+)
 
 
-def _wants_diagnosis(question):
-    tokens = set(_tokens(question)) | {
-        w for w in re.findall(r"[a-z0-9-]+", question.lower())
-    }
-    return any(term in tokens for term in DIAGNOSIS_TERMS)
+def _normalize(question):
+    normalized = unicodedata.normalize("NFKD", question.casefold().replace("œ", "oe"))
+    normalized = "".join(char for char in normalized if not unicodedata.combining(char))
+    normalized = re.sub(r"[-‐‑–—'’]", " ", normalized)
+    normalized = re.sub(r"\brendez\s+vous\b", "rdv", normalized)
+    normalized = re.sub(r"\bcomptes?\s+rendus?\b", "rapport", normalized)
+    normalized = re.sub(r"\bget\s+in\s+touch\b", "contact", normalized)
+    return re.sub(
+        r"\b(open(?:ing)?|ouvr(?:e|ez)|ouverture)\s+"
+        r"(?:and|et(?:\s+de)?)\s+(?:clos(?:e|ing)|ferm(?:e|ez|eture))\b",
+        r"\1",
+        normalized,
+    )
 
 
-def score_document(doc, query_tokens):
-    """Return (strong_match, score).
-
-    A *strong* match means at least one query term appears in the title or
-    the tags of the document: this keeps the retrieval precise (a random word
-    found somewhere in a long content must not select an unrelated document).
-    """
-    title_tokens = set(_tokens(doc["title"]))
-    tag_tokens = set(_tokens(" ".join(doc["tags"])))
-    content_tokens = _tokens(doc["content"])
-
-    score = 0
-    strong = 0
-    for token in query_tokens:
-        if token in title_tokens:
-            score += 3
-            strong += 1
-        if token in tag_tokens:
-            score += 2
-            strong += 1
-        score += content_tokens.count(token)
-    return strong, score
+def _clauses(question):
+    return [
+        " ".join(words)
+        for clause in CLAUSE_BOUNDARIES.split(_normalize(question))
+        if (words := WORDS.findall(clause))
+    ]
 
 
-def retrieve(question, limit=3):
-    """Return the best matching documents, best first."""
-    query_tokens = _tokens(question)
-    if not query_tokens:
-        return []
-    scored = []
-    for doc in DOCS:
-        strong, score = score_document(doc, query_tokens)
-        if strong and score > 0:
-            scored.append((score, doc))
-    scored.sort(key=lambda item: item[0], reverse=True)
-    return [doc for _score, doc in scored[:limit]]
+def _score(doc, terms):
+    if not terms <= doc["terms"]:
+        return 0
+    return max(
+        (
+            sum(len(terms & group) for group in rule)
+            for rule in doc["signals"]
+            if all(terms & group for group in rule)
+        ),
+        default=0,
+    )
 
 
-def answer(question):
-    """Full pipeline: refuse medical intent → retrieve → build the answer.
+def _best_document(terms):
+    matches = [
+        (score, doc) for doc in DOCS if (score := _score(doc, terms))
+    ]
+    matches.sort(key=lambda match: match[0], reverse=True)
+    if not matches or (len(matches) > 1 and matches[0][0] == matches[1][0]):
+        return None
+    return matches[0][1]
 
-    The returned strings are plain ``str`` (forced with ``str()``) so the
-    history can be stored in the JSON session, and so the answer is frozen in
-    the language active when it was produced.
-    """
-    if _wants_diagnosis(question):
-        return {
-            "text": str(REFUSAL),
-            "sources": [],
-            "refused": True,
+
+def retrieve(question, limit=3, *, role=Role.PATIENT):
+    return _retrieve(_clauses(question), role, limit)
+
+
+def _retrieve(clauses, role, limit=3):
+    documents = {}
+    for clause in clauses:
+        terms = set(clause.split()) - FILLER
+        if not terms:
+            continue
+        doc = _best_document(terms)
+        if doc is None:
+            return []
+        content = doc["content"].get(role, doc["content"].get(None))
+        if content is None:
+            return []
+        documents[doc["id"]] = {
+            "id": doc["id"],
+            "title": str(doc["title"]),
+            "content": str(content),
         }
 
-    documents = retrieve(question)
-    if not documents:
-        return {"text": str(FALLBACK), "sources": [], "refused": False}
+    return list(documents.values()) if len(documents) <= limit else []
 
-    best = documents[0]
-    text = f"{INTRO}\n\n{best['content']}"
+
+def answer(question, *, role=Role.PATIENT):
+    clauses = _clauses(question)
+    if is_medical_request(clauses):
+        return _result(str(REFUSAL), refused=True)
+
+    documents = _retrieve(clauses, role)
+    if not documents:
+        return _result(str(FALLBACK))
+
+    text = "\n\n".join([str(INTRO), *(doc["content"] for doc in documents)])
+    return _result(text, documents)
+
+
+def _result(text, documents=(), *, refused=False):
     return {
         "text": text,
-        "sources": [str(doc["title"]) for doc in documents],
-        "refused": False,
+        "sources": [doc["title"] for doc in documents],
+        "source_ids": [doc["id"] for doc in documents],
+        "refused": refused,
     }
