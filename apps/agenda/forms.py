@@ -34,7 +34,7 @@ class DirectAppointmentForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["patient"].queryset = Patient.objects.all()
+        self.fields["patient"].queryset = Patient.objects.select_related("user")
         self.fields["patient"].widget.attrs.setdefault("class", "form-select")
         self.fields["date"].widget.attrs.setdefault("class", "form-control")
         self.fields["start_time"].widget.attrs.setdefault(

@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
@@ -80,6 +80,48 @@ class DossiersPermissionTests(TestCase):
         self.assertContains(response, "Bilan annuel Alice")
         self.assertContains(response, "Bilan annuel Bruno")
 
+    def test_report_list_and_form_render_patient_labels_with_bounded_queries(self):
+        Patient.objects.filter(pk=self.file_a.pk).update(first_name="", last_name="")
+        self.client.force_login(self.doctor)
+        reports_url = reverse("dossiers:reports")
+        form_url = reverse("dossiers:report_new")
+        with self.assertNumQueries(3):
+            reports = self.client.get(reports_url, HTTP_ACCEPT_LANGUAGE="en")
+        with self.assertNumQueries(3):
+            form = self.client.get(form_url, HTTP_ACCEPT_LANGUAGE="en")
+        self.assertContains(reports, "Medical reports")
+        self.assertContains(reports, "<td>pat_a</td>", html=True)
+        self.assertContains(form, "New medical report")
+        self.assertContains(form, f'<option value="{self.file_a.pk}">pat_a</option>', html=True)
+
+        for index in range(7):
+            user = User.objects.create_user(username=f"report-patient-{index}", role=User.Role.PATIENT)
+            patient = Patient.objects.create(user=user)
+            MedicalReport.objects.create(
+                patient=patient,
+                consultation_date=DAY + timedelta(days=index + 1),
+                author=self.doctor,
+                title=f"Follow-up report {index}",
+            )
+        with self.assertNumQueries(3):
+            reports = self.client.get(reports_url, HTTP_ACCEPT_LANGUAGE="fr")
+        with self.assertNumQueries(3):
+            form = self.client.get(form_url, HTTP_ACCEPT_LANGUAGE="fr")
+        self.assertContains(reports, "Comptes rendus médicaux")
+        self.assertContains(reports, "<td>report-patient-6</td>", html=True)
+        self.assertEqual(reports.context["reports"][0].title, "Follow-up report 6")
+        self.assertContains(form, "Nouveau compte rendu médical")
+        self.assertContains(form, f'<option value="{patient.pk}">report-patient-6</option>', html=True)
+        options = form.content.decode()
+        self.assertLess(options.index(">pat_a</option>"), options.index(">BERNARD Bruno</option>"))
+
+        self.client.force_login(self.patient_a)
+        visible = self.client.get(reports_url, HTTP_ACCEPT_LANGUAGE="fr")
+        self.assertContains(visible, "<td>pat_a</td>", html=True)
+        self.assertNotContains(visible, self.report_b.content)
+        self.assertNotContains(visible, "Follow-up report")
+        self.assertEqual(self.client.get(form_url).status_code, 403)
+
     def test_doctor_reads_patient_history_chronologically(self):
         MedicalReport.objects.create(
             patient=self.file_a,
@@ -101,6 +143,40 @@ class DossiersPermissionTests(TestCase):
             content.index("Bilan annuel Alice"),
         )
 
+    def test_patient_history_loads_prescription_items_with_bounded_queries(self):
+        MedicalReport.objects.filter(pk=self.report_a.pk).update(
+            voided_at=timezone.now(), voided_by=self.doctor, void_reason="Duplicate report"
+        )
+        self.client.force_login(self.doctor)
+        url = reverse("dossiers:patient_history", args=[self.file_a.pk])
+        with self.assertNumQueries(6):
+            small = self.client.get(url, HTTP_ACCEPT_LANGUAGE="en")
+        self.assertContains(small, "Consultation reports")
+        self.assertContains(small, "Paracetamol 500mg — 1 comprime")
+
+        for index in range(7):
+            prescription = Prescription.objects.create(
+                patient=self.file_a,
+                issued_date=DAY + timedelta(days=index + 1),
+                author=self.doctor,
+                title=f"Follow-up prescription {index}",
+            )
+            PrescriptionItem.objects.create(
+                prescription=prescription,
+                medication=f"Demonstration item {index}",
+                instructions=f"Example instructions {index}",
+            )
+        with self.assertNumQueries(6):
+            large = self.client.get(url, HTTP_ACCEPT_LANGUAGE="fr")
+        self.assertContains(large, "Comptes rendus de consultation")
+        self.assertContains(large, "Invalidé")
+        self.assertContains(large, self.report_a.content)
+        self.assertContains(large, "Duplicate report")
+        self.assertEqual(large.context["prescriptions"][0], prescription)
+        self.assertContains(large, "Demonstration item 6")
+        self.assertContains(large, "Example instructions 6")
+        self.assertNotContains(large, "Medicament prive Bruno")
+
     def test_secretary_has_no_access_to_records(self):
         """US-11 / RG-07: no medical record for the secretary."""
         self.client.force_login(self.secretary)
@@ -120,6 +196,8 @@ class DossiersPermissionTests(TestCase):
         self.client.force_login(self.admin)
         for url in (
             reverse("dossiers:reports"),
+            reverse("dossiers:report_new"),
+            reverse("dossiers:patient_history", args=[self.file_a.pk]),
             reverse("dossiers:prescriptions"),
         ):
             with self.subTest(url=url):
@@ -394,3 +472,83 @@ class DossiersPermissionTests(TestCase):
         )
         self.assertContains(response, "Add at least one medication.")
         self.assertFalse(Prescription.objects.filter(title="Vide").exists())
+
+
+class PrescriptionQueryTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.doctor = User.objects.create_user(username="prescription-doctor", role=User.Role.DOCTOR)
+        cls.account = User.objects.create_user(username="unnamed-patient", role=User.Role.PATIENT)
+        cls.patient = Patient.objects.create(user=cls.account, medical_notes="Private clinical note")
+
+    def add_patients(self):
+        patients = []
+        for index in range(6):
+            account = User.objects.create_user(username=f"rx-patient-{index}", role=User.Role.PATIENT)
+            patients.append(Patient.objects.create(user=account))
+        patients.append(Patient.objects.create(first_name="Bruno", last_name="Bernard"))
+        return patients
+
+    def test_prescription_list_loads_linked_accounts_and_items_with_bounded_queries(self):
+        self.client.force_login(self.doctor)
+        url = reverse("dossiers:prescriptions")
+        original = Prescription.objects.create(
+            patient=self.patient, author=self.doctor, issued_date=DAY, title="First prescription"
+        )
+        PrescriptionItem.objects.create(
+            prescription=original,
+            medication="Example item",
+            dosage="Example dose",
+            instructions="Example instructions",
+        )
+        with self.assertNumQueries(4):
+            small = self.client.get(url, HTTP_ACCEPT_LANGUAGE="en")
+        self.assertContains(small, "Patient: unnamed-patient · Doctor: prescription-doctor")
+        self.assertContains(small, "Example item — Example dose")
+        self.assertContains(small, "Example instructions")
+
+        prescriptions = [
+            Prescription.objects.create(
+                patient=patient,
+                author=self.doctor,
+                issued_date=DAY + timedelta(days=index),
+                title=f"Follow-up prescription {index}",
+            )
+            for index, patient in enumerate(self.add_patients(), start=1)
+        ]
+        PrescriptionItem.objects.create(prescription=prescriptions[-1], medication="Private follow-up item")
+        with self.assertNumQueries(4):
+            large = self.client.get(url, HTTP_ACCEPT_LANGUAGE="fr")
+        self.assertEqual(list(large.context["prescriptions"]), [*reversed(prescriptions), original])
+        self.assertContains(large, "Patient : unnamed-patient · Médecin : prescription-doctor")
+        self.assertContains(large, "Patient : BERNARD Bruno · Médecin : prescription-doctor")
+        self.assertContains(large, "Private follow-up item")
+        self.assertNotContains(large, "Private clinical note")
+
+        self.client.force_login(self.account)
+        visible = self.client.get(url, HTTP_ACCEPT_LANGUAGE="fr")
+        self.assertContains(visible, "Mes ordonnances")
+        self.assertContains(visible, "Example item")
+        self.assertNotContains(visible, "Follow-up prescription")
+        self.assertNotContains(visible, "Private follow-up item")
+
+    def test_prescription_form_loads_patient_labels_with_bounded_queries(self):
+        self.client.force_login(self.doctor)
+        url = reverse("dossiers:prescription_new")
+        with self.assertNumQueries(3):
+            small = self.client.get(url, HTTP_ACCEPT_LANGUAGE="en")
+        self.assertContains(small, "New prescription")
+        username_option = f'<option value="{self.patient.pk}">unnamed-patient</option>'
+        self.assertContains(small, username_option, html=True)
+
+        patients = self.add_patients()
+        with self.assertNumQueries(3):
+            large = self.client.get(url, HTTP_ACCEPT_LANGUAGE="fr")
+        self.assertContains(large, "Nouvelle ordonnance")
+        self.assertContains(large, username_option, html=True)
+        self.assertContains(large, f'<option value="{patients[0].pk}">rx-patient-0</option>', html=True)
+        named_option = f'<option value="{patients[-1].pk}">BERNARD Bruno</option>'
+        self.assertContains(large, named_option, html=True)
+        content = large.content.decode()
+        self.assertLess(content.index(username_option), content.index(named_option))
+        self.assertNotContains(large, "Private clinical note")

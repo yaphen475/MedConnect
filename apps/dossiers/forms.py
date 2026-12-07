@@ -19,7 +19,7 @@ class MedicalReportForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["patient"].queryset = Patient.objects.all()
+        self.fields["patient"].queryset = Patient.objects.select_related("user")
         self.fields["patient"].widget.attrs.setdefault("class", "form-select")
         for name in ("consultation_date", "title", "content"):
             self.fields[name].widget.attrs.setdefault("class", "form-control")
@@ -52,7 +52,7 @@ class PrescriptionForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if self.instance.pk is None:
             self.initial.setdefault("title", _("Demonstration prescription"))
-        self.fields["patient"].queryset = Patient.objects.all()
+        self.fields["patient"].queryset = Patient.objects.select_related("user")
         self.fields["patient"].widget.attrs.setdefault("class", "form-select")
         for name in ("issued_date", "title", "notes"):
             self.fields[name].widget.attrs.setdefault("class", "form-control")

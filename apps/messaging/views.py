@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import OuterRef, Subquery
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import formats, timezone
@@ -12,7 +13,7 @@ from apps.accounts.models import User
 from apps.core.permissions import role_required
 from apps.core.sse import streaming_response
 from apps.messaging.forms import ComposeForm
-from apps.messaging.models import Conversation
+from apps.messaging.models import Conversation, Message
 from apps.messaging.services import STAFF_ROLES, open_direct_conversation, send_message
 
 READ_BATCH_LIMIT = 100
@@ -21,14 +22,29 @@ READ_BATCH_LIMIT = 100
 @role_required(*STAFF_ROLES)
 def inbox(request):
     """US-16: only the conversations of the logged-in user."""
-    conversations = request.user.conversations.prefetch_related(
-        "participants", "messages"
+    latest_message = (
+        Message.objects.filter(conversation_id=OuterRef("pk"))
+        .order_by("-sent_at")
+        .values("pk")[:1]
     )
+    conversations = list(
+        request.user.conversations.annotate(
+            latest_message_id=Subquery(latest_message)
+        ).prefetch_related("participants")
+    )
+    previews = Message.objects.select_related("sender").in_bulk(
+        conversation.latest_message_id
+        for conversation in conversations
+        if conversation.latest_message_id is not None
+    )
+    viewer_id = request.user.pk
     items = [
         {
             "conversation": conversation,
-            "others": conversation.other_participants(request.user),
-            "last": conversation.last_message,
+            "others": [
+                person for person in conversation.participants.all() if person.pk != viewer_id
+            ],
+            "last": previews.get(conversation.latest_message_id),
         }
         for conversation in conversations
     ]

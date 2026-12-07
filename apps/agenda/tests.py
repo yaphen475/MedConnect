@@ -1159,6 +1159,39 @@ class AgendaTests(TestCase):
                     self.assertNotContains(response, appointment.motif, status_code=403)
 
 
+class DirectAppointmentFormQueryTests(TestCase):
+    def test_direct_appointment_form_loads_patient_labels_with_bounded_queries(self):
+        secretary = User.objects.create_user(username="appointment-secretary", role=User.Role.SECRETARY)
+        account = User.objects.create_user(username="unnamed-patient", role=User.Role.PATIENT)
+        patient = Patient.objects.create(user=account, medical_notes="Private clinical note")
+        self.client.force_login(secretary)
+        url = reverse("agenda:create")
+        with self.assertNumQueries(3):
+            small = self.client.get(url, HTTP_ACCEPT_LANGUAGE="en")
+        self.assertContains(small, "New appointment")
+        username_option = f'<option value="{patient.pk}">unnamed-patient</option>'
+        self.assertContains(small, username_option, html=True)
+
+        for index in range(6):
+            user = User.objects.create_user(username=f"agenda-patient-{index}", role=User.Role.PATIENT)
+            Patient.objects.create(user=user)
+        named = Patient.objects.create(first_name="Bruno", last_name="Bernard")
+        with self.assertNumQueries(3):
+            large = self.client.get(url, HTTP_ACCEPT_LANGUAGE="fr")
+        self.assertContains(large, "Nouveau rendez-vous")
+        self.assertContains(large, username_option, html=True)
+        self.assertContains(large, f'<option value="{named.pk}">BERNARD Bruno</option>', html=True)
+        self.assertContains(large, "agenda-patient-5")
+        self.assertNotContains(large, "Private clinical note")
+
+        doctor = User.objects.create_user(username="appointment-doctor", role=User.Role.DOCTOR)
+        admin = User.objects.create_user(username="appointment-admin", role=User.Role.ADMIN)
+        for user in (doctor, account, admin):
+            with self.subTest(role=user.role):
+                self.client.force_login(user)
+                self.assertEqual(self.client.get(url).status_code, 403)
+
+
 class ConcurrentAppointmentTests(TransactionTestCase):
     def setUp(self):
         self.secretary = User.objects.create_user(

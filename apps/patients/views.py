@@ -31,7 +31,7 @@ def patient_list(request):
     if request.user.role == PATIENT:
         return redirect("patients:mine")
 
-    patients = Patient.objects.all()
+    patients = Patient.objects.select_related("user")
     context = {
         "patients": patients,
         "can_create": True,

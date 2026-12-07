@@ -70,6 +70,26 @@ class PatientPermissionTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, SECRET_MEDICAL)
 
+    def test_patient_list_loads_linked_accounts_with_bounded_queries(self):
+        self.client.force_login(self.secretary)
+        Patient.objects.filter(pk=self.file_a.pk).update(first_name="", last_name="")
+        url = reverse("patients:list")
+        with self.assertNumQueries(3):
+            small = self.client.get(url, HTTP_ACCEPT_LANGUAGE="en")
+        self.assertContains(small, "Patient files")
+        self.assertContains(small, '<td class="fw-semibold">pat_a</td>', html=True)
+
+        for index in range(7):
+            account = User.objects.create_user(username=f"unnamed-{index}", role=User.Role.PATIENT)
+            Patient.objects.create(user=account, medical_notes=f"Private medical note {index}")
+        with self.assertNumQueries(3):
+            large = self.client.get(url, HTTP_ACCEPT_LANGUAGE="fr")
+        self.assertContains(large, "Fiches des patients")
+        self.assertContains(large, '<td class="fw-semibold">unnamed-6</td>', html=True)
+        self.assertEqual(list(large.context["patients"])[-1], self.file_b)
+        self.assertNotContains(large, SECRET_MEDICAL)
+        self.assertNotContains(large, "Private medical note")
+
         response = self.client.get(
             reverse("patients:detail", args=[self.file_a.pk])
         )

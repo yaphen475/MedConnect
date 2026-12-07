@@ -25,7 +25,7 @@ ADMIN = "ADMIN"
 def reports(request):
     """US-11 / US-12: doctor reads everything, patient only his own history."""
     is_doctor = request.user.role == DOCTOR
-    queryset = MedicalReport.objects.select_related("patient", "author")
+    queryset = MedicalReport.objects.select_related("patient__user", "author")
     if not is_doctor:
         queryset = queryset.filter(patient__user=request.user, voided_at__isnull=True)
     context = {
@@ -43,7 +43,7 @@ def patient_history(request, patient_id):
     reports = patient.medical_reports.select_related("author", "voided_by").order_by(
         "consultation_date", "created_at"
     )
-    prescriptions = patient.prescriptions.all()
+    prescriptions = patient.prescriptions.prefetch_related("items")
     context = {
         "patient": patient,
         "reports": reports,
@@ -83,7 +83,7 @@ def prescriptions(request):
     """US-13 / US-14: patient sees his own prescriptions only (RG-06)."""
     is_doctor = request.user.role == DOCTOR
     queryset = Prescription.objects.prefetch_related("items").select_related(
-        "patient", "author"
+        "patient__user", "author"
     )
     if not is_doctor:
         queryset = queryset.filter(patient__user=request.user)

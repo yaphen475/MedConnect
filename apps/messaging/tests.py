@@ -66,6 +66,61 @@ class MessagingTests(TestCase):
         self.assertNotContains(response, "pat_b")
         self.assertNotContains(response, "message prive medecin B")
 
+    def test_inbox_loads_only_latest_messages_with_bounded_queries(self):
+        self.client.force_login(self.patient_a)
+        url = reverse("messaging:inbox")
+        original_thread = self.thread_doctor_a
+        unread = original_thread.messages.get()
+        outgoing = Message.objects.create(
+            conversation=original_thread, sender=self.patient_a, body="My latest household update"
+        )
+        older = Message.objects.create(
+            conversation=original_thread, sender=self.doctor, body="Backdated private message"
+        )
+        Message.objects.filter(pk=older.pk).update(sent_at=unread.sent_at - timedelta(days=1))
+
+        with self.assertNumQueries(5):
+            small = self.client.get(url, HTTP_ACCEPT_LANGUAGE="en")
+        self.assertContains(small, "My conversations")
+        self.assertContains(small, "You:</span> My latest household update")
+
+        new_threads = []
+        for index in range(7):
+            contact = User.objects.create_user(username=f"contact-{index}", role=User.Role.SECRETARY)
+            conversation, _created = Conversation.direct(self.patient_a, contact)
+            new_threads.append(conversation)
+            if index != 6:
+                Message.objects.create(
+                    conversation=conversation, sender=contact, body=f"Incoming preview {index}"
+                )
+        Conversation.objects.filter(pk=new_threads[0].pk).update(
+            updated_at=new_threads[-1].updated_at + timedelta(seconds=1)
+        )
+
+        with patch.object(Message, "from_db", wraps=Message.from_db) as load_message:
+            with self.assertNumQueries(5):
+                large = self.client.get(url, HTTP_ACCEPT_LANGUAGE="fr")
+
+        self.assertEqual(load_message.call_count, 7)
+        items = large.context["conversations"]
+        self.assertEqual(
+            [item["conversation"] for item in items],
+            [new_threads[0], *reversed(new_threads[1:]), original_thread],
+        )
+        self.assertEqual([person.username for person in items[0]["others"]], ["contact-0"])
+        self.assertEqual(items[0]["last"].sender.username, "contact-0")
+        self.assertEqual(items[-1]["last"], outgoing)
+        self.assertContains(large, "Mes conversations")
+        self.assertContains(large, "Vous :</span> My latest household update")
+        self.assertContains(large, "Incoming preview 0")
+        self.assertContains(large, "Aucun message pour le moment")
+        self.assertNotContains(large, "Backdated private message")
+        self.assertNotContains(large, "message prive medecin B")
+        unread.refresh_from_db()
+        self.assertIsNone(unread.read_at)
+        thread = self.client.get(reverse("messaging:thread", args=[original_thread.pk]))
+        self.assertRegex(thread.content.decode(), rf'data-message-id="{unread.pk}"\s+data-unread-message')
+
     def test_participant_can_read_and_post(self):
         """US-15 / US-16."""
         self.client.force_login(self.patient_a)
