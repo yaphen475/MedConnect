@@ -1,5 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from sqlite3 import SQLITE_BUSY_SNAPSHOT, SQLITE_IOERR
+from sqlite3 import OperationalError as SQLiteOperationalError
 from threading import Event, current_thread
 from unittest.mock import patch
 
@@ -10,6 +12,7 @@ from django.db import OperationalError, connection, connections
 from django.test import Client, TestCase, TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 
 from apps.messaging.models import Conversation, Message
 
@@ -86,6 +89,50 @@ class MessagingTests(TestCase):
                 body="Reponse de Alice",
             ).exists()
         )
+
+    def test_reply_rolls_back_a_late_sqlite_lock_without_automatically_retrying(self):
+        self.client.force_login(self.patient_a)
+        conversation = self.thread_doctor_a
+        original_message = conversation.messages.get()
+        original_updated_at = conversation.updated_at
+        url = reverse("messaging:thread", args=[conversation.pk])
+        draft = "\n  Private draft <reply> & text  \n"
+        save_conversation = Conversation.save
+
+        def lock_after_save(instance, **kwargs):
+            self.assertTrue(instance.messages.filter(body=draft.strip()).exists())
+            save_conversation(instance, **kwargs)
+            cause = SQLiteOperationalError("database is locked")
+            cause.sqlite_errorcode = SQLITE_BUSY_SNAPSHOT
+            raise OperationalError("database is locked") from cause
+
+        with patch.object(Conversation, "save", autospec=True, side_effect=lock_after_save) as save:
+            response = self.client.post(url, {"body": draft}, HTTP_ACCEPT_LANGUAGE="en")
+
+        save.assert_called_once()
+        self.assertContains(response, "The conversation is busy. Please try again.")
+        self.assertContains(response, f"\n{escape(draft)}</textarea>")
+        self.assertEqual(response.context["last_message_id"], original_message.pk)
+        self.assertEqual(conversation.messages.get().pk, original_message.pk)
+        self.assertIsNone(conversation.messages.get().read_at)
+        conversation.refresh_from_db()
+        self.assertEqual(conversation.updated_at, original_updated_at)
+
+    def test_reply_propagates_an_unrelated_database_error_and_rolls_back(self):
+        self.client.force_login(self.patient_a)
+        conversation = self.thread_doctor_a
+        url = reverse("messaging:thread", args=[conversation.pk])
+
+        def fail_conversation_update(*args, **kwargs):
+            cause = SQLiteOperationalError("disk I/O error")
+            cause.sqlite_errorcode = SQLITE_IOERR
+            raise OperationalError("disk I/O error") from cause
+
+        with patch.object(Conversation, "save", side_effect=fail_conversation_update):
+            with self.assertRaisesMessage(OperationalError, "disk I/O error"):
+                self.client.post(url, {"body": "This reply must not be persisted"})
+
+        self.assertEqual(conversation.messages.get().sender, self.doctor)
 
     def test_sse_delivers_new_messages_without_marking_them_read(self):
         self.client.force_login(self.patient_a)
@@ -537,6 +584,68 @@ class MessagingTests(TestCase):
 
 
 class ConcurrentDirectConversationTests(TransactionTestCase):
+    def test_locked_reply_keeps_draft_and_a_manual_retry_sends_it_once(self):
+        doctor = User.objects.create_user(username="reply_doctor", role=User.Role.DOCTOR)
+        patient = User.objects.create_user(username="reply_patient", role=User.Role.PATIENT)
+        conversation, _created = Conversation.direct(doctor, patient)
+        original = Message.objects.create(conversation=conversation, sender=doctor, body="Original")
+        self.client.force_login(patient)
+        url = reverse("messaging:thread", args=[conversation.pk])
+        draft = "Private unsent reply"
+        locked = Event()
+        release = Event()
+
+        def hold_writer():
+            try:
+                with connection.cursor() as cursor:
+                    cursor.execute("BEGIN IMMEDIATE")
+                    try:
+                        locked.set()
+                        if not release.wait(5):
+                            raise TimeoutError("The reply did not complete during the write lock.")
+                    finally:
+                        cursor.execute("ROLLBACK")
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            writer = pool.submit(hold_writer)
+            try:
+                self.assertTrue(locked.wait(5))
+                with connection.cursor() as cursor:
+                    timeout = cursor.execute("PRAGMA busy_timeout").fetchone()[0]
+                    cursor.execute("PRAGMA busy_timeout = 0")
+                    try:
+                        failed = self.client.post(url, {"body": draft}, HTTP_ACCEPT_LANGUAGE="fr")
+                    finally:
+                        cursor.execute(f"PRAGMA busy_timeout = {timeout}")
+            finally:
+                release.set()
+                writer.result(timeout=5)
+
+        self.assertContains(failed, "La conversation est en cours de modification. Veuillez réessayer.")
+        self.assertContains(failed, f"\n{draft}</textarea>")
+        self.assertEqual(conversation.messages.count(), 1)
+
+        retried = self.client.post(url, {"body": draft})
+        self.assertRedirects(retried, url)
+        self.assertEqual(list(conversation.messages.values_list("body", flat=True)), ["Original", draft])
+        reply = conversation.messages.get(sender=patient)
+        self.assertIsNone(reply.read_at)
+
+        self.client.force_login(doctor)
+        events = self.client.get(
+            reverse("messaging:thread_events", args=[conversation.pk]), {"after": original.pk}
+        )
+        self.addCleanup(events.close)
+        stream = iter(events.streaming_content)
+        self.assertEqual(next(stream), b": connected\n\n")
+        event = next(stream)
+        self.assertIn(f"id: {reply.pk}\n".encode(), event)
+        self.assertIn(draft.encode(), event)
+        reply.refresh_from_db()
+        self.assertIsNone(reply.read_at)
+
     def test_compose_and_reversed_shortcut_share_one_conversation(self):
         doctor = User.objects.create_user(username="race_doctor", role=User.Role.DOCTOR)
         patient = User.objects.create_user(username="race_patient", role=User.Role.PATIENT)

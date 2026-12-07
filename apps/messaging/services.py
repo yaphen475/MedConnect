@@ -1,5 +1,4 @@
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
 from django.utils.translation import gettext as _
 
 from apps.accounts.models import User
@@ -41,10 +40,7 @@ def open_direct_conversation(*, sender, recipient_id):
 
 
 def send_message(*, sender, body, conversation=None, recipient_id=None):
-    write = (
-        Conversation.serialized_write() if conversation is None else transaction.atomic()
-    )
-    with write:
+    with Conversation.serialized_write():
         if conversation is None:
             conversation = _open_direct_conversation(sender=sender, recipient_id=recipient_id)
 

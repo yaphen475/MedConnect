@@ -1442,3 +1442,6 @@ msgid "%(count)s appointment slot available."
 msgid_plural "%(count)s appointment slots available."
 msgstr[0] "%(count)s créneau disponible."
 msgstr[1] "%(count)s créneaux disponibles."
+
+msgid "You already have a pending request for this appointment slot."
+msgstr "Vous avez déjà une demande de rendez-vous en attente pour ce créneau."

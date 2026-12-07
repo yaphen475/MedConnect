@@ -33,15 +33,16 @@ def _serialized_schedule_write():
         ) from error
 
 
+def _require_current_actor(actor, role):
+    if not User.objects.filter(
+        pk=actor.pk, role=role, is_active=True, session_version=actor.session_version
+    ).exists():
+        raise PermissionDenied
+
+
 def request_appointment(*, date, start_time, requester, motif=""):
     with _serialized_schedule_write():
-        if not User.objects.filter(
-            pk=requester.pk,
-            role=User.Role.PATIENT,
-            is_active=True,
-            session_version=requester.session_version,
-        ).exists():
-            raise PermissionDenied
+        _require_current_actor(requester, User.Role.PATIENT)
         if not is_slot_available(date, start_time):
             raise ValidationError(
                 _("This slot is no longer available, please pick another one.")
@@ -53,6 +54,15 @@ def request_appointment(*, date, start_time, requester, motif=""):
                 "last_name": requester.last_name or "",
             },
         )
+        if Appointment.objects.filter(
+            patient=patient,
+            date=date,
+            start_time=start_time,
+            status=Appointment.Status.PENDING,
+        ).exists():
+            raise ValidationError(
+                _("You already have a pending request for this appointment slot.")
+            )
         return Appointment.objects.create(
             patient=patient,
             date=date,
@@ -65,6 +75,7 @@ def request_appointment(*, date, start_time, requester, motif=""):
 
 def save_appointment(*, patient, date, start_time, actor, pk=None):
     with _serialized_schedule_write():
+        _require_current_actor(actor, User.Role.SECRETARY)
         if pk is None:
             appointment = Appointment(
                 status=Appointment.Status.CONFIRMED, processed_by=actor
@@ -110,6 +121,7 @@ def transition_appointment(pk, status, *, actor):
         raise ValueError(f"Unsupported appointment transition: {status}")
 
     with _serialized_schedule_write():
+        _require_current_actor(actor, User.Role.SECRETARY)
         appointment = (
             Appointment.objects.select_related("patient").defer("motif").get(pk=pk)
         )

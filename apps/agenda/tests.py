@@ -141,6 +141,57 @@ class AgendaTests(TestCase):
         # The slot stays available (US-06: not a definitive booking).
         self.assertTrue(services.is_slot_available(MONDAY, appointment.start_time))
 
+    def test_repeated_patient_request_keeps_the_original_pending_request(self):
+        self.client.force_login(self.patient_a)
+        url = reverse("agenda:slot_request")
+        slot = {"date": MONDAY.isoformat(), "start_time": "11:00"}
+        first = self.client.post(url, {**slot, "motif": "Original private note"})
+        self.assertRedirects(first, reverse("agenda:my"))
+        original = Appointment.objects.get()
+
+        for language, message in (
+            ("en", "You already have a pending request for this appointment slot."),
+            ("fr", "Vous avez déjà une demande de rendez-vous en attente pour ce créneau."),
+        ):
+            with self.subTest(language=language):
+                response = self.client.post(
+                    url,
+                    {**slot, "motif": "Second private note"},
+                    follow=True,
+                    HTTP_ACCEPT_LANGUAGE=language,
+                )
+                self.assertRedirects(response, reverse("agenda:slots"))
+                self.assertContains(response, message)
+
+        appointment = Appointment.objects.get()
+        self.assertEqual(appointment.pk, original.pk)
+        self.assertEqual(appointment.status, Appointment.Status.PENDING)
+        self.assertEqual(appointment.motif, original.motif)
+        self.assertEqual(appointment.updated_at, original.updated_at)
+        self.assertTrue(services.is_slot_available(MONDAY, time(11)))
+
+    def test_refused_and_cancelled_requests_do_not_prevent_a_new_request(self):
+        for status in (Appointment.Status.REFUSED, Appointment.Status.CANCELLED):
+            Appointment.objects.create(
+                patient=self.file_a,
+                requested_by=self.patient_a,
+                date=MONDAY,
+                start_time=time(11),
+                status=status,
+            )
+        self.client.force_login(self.patient_a)
+
+        response = self.client.post(
+            reverse("agenda:slot_request"),
+            {"date": MONDAY.isoformat(), "start_time": "11:00"},
+        )
+
+        self.assertRedirects(response, reverse("agenda:my"))
+        self.assertCountEqual(
+            Appointment.objects.values_list("status", flat=True),
+            [Appointment.Status.REFUSED, Appointment.Status.CANCELLED, Appointment.Status.PENDING],
+        )
+
     def test_multiple_pending_requests_can_share_a_slot(self):
         for user in (self.patient_a, self.patient_b):
             self.client.force_login(user)
@@ -353,6 +404,55 @@ class AgendaTests(TestCase):
             status=Appointment.Status.PENDING,
             motif=motif,
         )
+
+    def test_staff_writes_reject_authorization_revoked_at_the_write_boundary(self):
+        pending = self._pending(motif="Private pending note")
+        confirmed = Appointment.objects.create(
+            patient=self.file_b,
+            date=MONDAY,
+            start_time=time(12),
+            status=Appointment.Status.CONFIRMED,
+            motif="Private confirmed note",
+        )
+        original_appointments = list(Appointment.objects.order_by("pk").values())
+        form_data = {"patient": self.file_a.pk, "date": MONDAY.isoformat(), "start_time": "11:00"}
+        operations = (
+            ("create", [], form_data),
+            ("edit", [pending.pk], form_data),
+            ("confirm", [pending.pk], {}),
+            ("refuse", [pending.pk], {}),
+            ("cancel", [confirmed.pk], {}),
+        )
+        secretary = User.objects.filter(pk=self.secretary.pk)
+        serialized_write = services._serialized_schedule_write
+        for change in (
+            {"is_active": False},
+            {"role": User.Role.PATIENT},
+            {"session_version": self.secretary.session_version + 1},
+        ):
+            for operation, args, data in operations:
+                with self.subTest(operation=operation, change=change):
+                    secretary.update(
+                        is_active=True,
+                        role=User.Role.SECRETARY,
+                        session_version=self.secretary.session_version,
+                    )
+                    self.client.force_login(self.secretary)
+
+                    @contextmanager
+                    def revoke_before_lock():
+                        secretary.update(**change)
+                        with serialized_write():
+                            yield
+
+                    with patch.object(services, "_serialized_schedule_write", revoke_before_lock):
+                        response = self.client.post(reverse(f"agenda:{operation}", args=args), data)
+
+                    self.assertNotContains(response, pending.motif, status_code=403)
+                    self.assertNotContains(response, confirmed.motif, status_code=403)
+                    self.assertEqual(
+                        list(Appointment.objects.order_by("pk").values()), original_appointments
+                    )
 
     def test_secretary_confirms_a_request(self):
         appointment = self._pending(motif="Private appointment note")
@@ -1274,6 +1374,27 @@ class ConcurrentAppointmentTests(TransactionTestCase):
                 self.assertEqual(appointment.start_time, time(11))
         self.assertTrue(services.is_slot_available(self.day, time(11)))
 
+    def test_concurrent_submissions_by_one_patient_keep_one_pending_request(self):
+        requester = User.objects.create_user(username="repeat_requester", role=User.Role.PATIENT)
+        self.first_client.force_login(requester)
+        self.second_client.force_login(requester)
+        url = reverse("agenda:slot_request")
+        slot = {"date": self.day.isoformat(), "start_time": "11:00"}
+
+        response = self._race(
+            (url, {**slot, "motif": "Original private note"}),
+            (url, {**slot, "motif": "Competing private note"}),
+            "You already have a pending request for this appointment slot.",
+            wait_for_writer=True,
+        )
+
+        self.assertRedirects(response, reverse("agenda:slots"))
+        appointment = Appointment.objects.get()
+        self.assertEqual(appointment.patient.user_id, requester.pk)
+        self.assertEqual(appointment.requested_by_id, requester.pk)
+        self.assertEqual(appointment.status, Appointment.Status.PENDING)
+        self.assertEqual(appointment.motif, "Original private note")
+        self.assertTrue(services.is_slot_available(self.day, time(11)))
     def test_concurrent_edit_cannot_restore_cancelled_booking(self):
         booking = Appointment.objects.create(
             patient=self.first_patient,

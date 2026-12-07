@@ -44,8 +44,10 @@ def thread(request, pk):
         # RG-11: no access to a conversation you do not belong to.
         raise PermissionDenied
 
+    draft = ""
     if request.method == "POST":
-        body = request.POST.get("body", "").strip()
+        draft = request.POST.get("body", "")
+        body = draft.strip()
         if body:
             try:
                 send_message(conversation=conversation, sender=request.user, body=body)
@@ -66,6 +68,7 @@ def thread(request, pk):
         "messages_list": conversation_messages,
         "last_message_id": last_message_id,
         "other_participants": conversation.other_participants(request.user),
+        "draft": draft,
         "section": "messaging",
     }
     return render(request, "messaging/thread.html", context)
