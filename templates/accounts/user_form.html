@@ -1,0 +1,34 @@
+{% extends "modules/layout.html" %}
+{% load i18n %}
+
+{% block title %}{{ title }} | MedConnect{% endblock %}
+{% block module_title %}{{ title }}{% endblock %}
+
+{% block module_content %}
+<section class="dashboard-heading">
+    <div><h1>{{ title }}</h1></div>
+</section>
+
+<div class="row">
+    <div class="col-12 col-xl-8">
+        <form method="post" class="module-panel">
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+                <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+            {% endif %}
+            {% for field in form %}
+                <div class="mb-3">
+                    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}<div class="form-text" id="{{ field.id_for_label }}_helptext">{{ field.help_text|safe }}</div>{% endif %}
+                    {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
+                </div>
+            {% endfor %}
+            <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-primary" type="submit">{% trans "Save" %}</button>
+                <a class="btn btn-outline-primary" href="{% url 'accounts:users' %}">{% trans "Cancel" %}</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

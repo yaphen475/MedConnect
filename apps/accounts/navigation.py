@@ -25,7 +25,9 @@ NAVIGATION_BY_ROLE = {
             "label": _("Users"),
             "icon": "bi-people",
             "section": "users",
-            "description": _("User administration will be available here."),
+            "namespace": "accounts",
+            "url_name": "accounts:users",
+            "description": _("Manage user accounts and roles."),
         },
         {
             "label": _("Settings"),

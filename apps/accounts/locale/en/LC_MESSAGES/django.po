@@ -1137,3 +1137,56 @@ msgstr ""
 msgid "No patient file yet."
 msgstr ""
 
+msgid "Manage user accounts and roles."
+msgstr "Manage user accounts and roles."
+
+msgid "New user account"
+msgstr "New user account"
+
+msgid "Edit user account"
+msgstr "Edit user account"
+
+msgid "Role"
+msgstr "Role"
+
+msgid "Actions"
+msgstr "Actions"
+
+msgid "Active"
+msgstr "Active"
+
+msgid "Inactive"
+msgstr "Inactive"
+
+msgid "Current account"
+msgstr "Current account"
+
+msgid "Activate"
+msgstr "Activate"
+
+msgid "Deactivate"
+msgstr "Deactivate"
+
+msgid "User account created."
+msgstr "User account created."
+
+msgid "User account updated."
+msgstr "User account updated."
+
+msgid "User account activated."
+msgstr "User account activated."
+
+msgid "User account deactivated."
+msgstr "User account deactivated."
+
+msgid "Accounts are busy. Please try again."
+msgstr "Accounts are busy. Please try again."
+
+msgid "The last active administrator must retain access."
+msgstr "The last active administrator must retain access."
+
+msgid "You cannot deactivate or demote your own administrator account."
+msgstr "You cannot deactivate or demote your own administrator account."
+
+msgid "The role cannot change because this account is linked to protected records."
+msgstr "The role cannot change because this account is linked to protected records."

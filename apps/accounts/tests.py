@@ -149,7 +149,7 @@ class AuthenticationTests(TestCase):
         expected_navigation = {
             user_model.Role.ADMIN: (
                 ("Assistant", "chatbot:chat"),
-                ("Users", None),
+                ("Users", "accounts:users"),
                 ("Settings", None),
             ),
             user_model.Role.DOCTOR: (

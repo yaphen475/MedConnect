@@ -1194,3 +1194,56 @@ msgstr "Nouveau patient"
 msgid "No patient file yet."
 msgstr "Aucune fiche patient pour le moment."
 
+msgid "Manage user accounts and roles."
+msgstr "Gérer les comptes utilisateurs et leurs rôles."
+
+msgid "New user account"
+msgstr "Nouveau compte utilisateur"
+
+msgid "Edit user account"
+msgstr "Modifier le compte utilisateur"
+
+msgid "Role"
+msgstr "Rôle"
+
+msgid "Actions"
+msgstr "Actions"
+
+msgid "Active"
+msgstr "Actif"
+
+msgid "Inactive"
+msgstr "Inactif"
+
+msgid "Current account"
+msgstr "Compte actuel"
+
+msgid "Activate"
+msgstr "Activer"
+
+msgid "Deactivate"
+msgstr "Désactiver"
+
+msgid "User account created."
+msgstr "Compte utilisateur créé."
+
+msgid "User account updated."
+msgstr "Compte utilisateur mis à jour."
+
+msgid "User account activated."
+msgstr "Compte utilisateur activé."
+
+msgid "User account deactivated."
+msgstr "Compte utilisateur désactivé."
+
+msgid "Accounts are busy. Please try again."
+msgstr "Les comptes sont en cours de modification. Veuillez réessayer."
+
+msgid "The last active administrator must retain access."
+msgstr "Le dernier administrateur actif doit conserver son accès."
+
+msgid "You cannot deactivate or demote your own administrator account."
+msgstr "Vous ne pouvez pas désactiver votre propre compte administrateur ni modifier son rôle."
+
+msgid "The role cannot change because this account is linked to protected records."
+msgstr "Le rôle ne peut pas être modifié, car ce compte est lié à des données protégées."

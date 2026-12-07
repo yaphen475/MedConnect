@@ -2,12 +2,13 @@ from contextlib import contextmanager
 from datetime import date as date_type, datetime, time, timedelta
 from sqlite3 import SQLITE_BUSY, SQLITE_LOCKED
 
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import OperationalError, transaction
 from django.db.models import F
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from apps.accounts.models import User
 from apps.agenda.models import Appointment
 from apps.patients.models import Patient
 
@@ -34,6 +35,13 @@ def _serialized_schedule_write():
 
 def request_appointment(*, date, start_time, requester, motif=""):
     with _serialized_schedule_write():
+        if not User.objects.filter(
+            pk=requester.pk,
+            role=User.Role.PATIENT,
+            is_active=True,
+            session_version=requester.session_version,
+        ).exists():
+            raise PermissionDenied
         if not is_slot_available(date, start_time):
             raise ValidationError(
                 _("This slot is no longer available, please pick another one.")

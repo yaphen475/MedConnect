@@ -1,0 +1,72 @@
+{% extends "modules/layout.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Users" %} | MedConnect{% endblock %}
+{% block module_title %}{% trans "Users" %}{% endblock %}
+
+{% block module_content %}
+<section class="dashboard-heading">
+    <div>
+        <h1>{% trans "Users" %}</h1>
+        <p>{% trans "Manage user accounts and roles." %}</p>
+    </div>
+    <a class="btn btn-primary" href="{% url 'accounts:user_create' %}">
+        <i class="bi bi-person-plus" aria-hidden="true"></i> {% trans "New user account" %}
+    </a>
+</section>
+
+<div class="module-panel">
+    <div class="table-responsive">
+        <table class="table module-table align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">{% trans "Username" %}</th>
+                    <th scope="col" class="d-none d-md-table-cell">{% trans "Role" %}</th>
+                    <th scope="col" class="d-none d-md-table-cell">{% trans "Status" %}</th>
+                    <th scope="col">{% trans "Actions" %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for account in accounts %}
+                    {% if account.is_active %}
+                        {% trans "Active" as account_status %}
+                    {% else %}
+                        {% trans "Inactive" as account_status %}
+                    {% endif %}
+                    <tr>
+                        <td>
+                            <span id="account-{{ account.pk }}-username" class="fw-semibold text-break">{{ account.username }}</span>
+                            <div class="d-md-none">
+                                <span class="d-block small text-secondary">{{ account.get_role_display }}</span>
+                                <span class="badge text-bg-{{ account.is_active|yesno:'success,secondary' }}">{{ account_status }}</span>
+                            </div>
+                        </td>
+                        <td class="d-none d-md-table-cell">{{ account.get_role_display }}</td>
+                        <td class="d-none d-md-table-cell">
+                            <span class="badge text-bg-{{ account.is_active|yesno:'success,secondary' }}">{{ account_status }}</span>
+                        </td>
+                        <td>
+                            <div class="d-flex flex-wrap gap-2">
+                                <a class="btn btn-sm btn-outline-primary" href="{% url 'accounts:user_edit' account.pk %}" aria-describedby="account-{{ account.pk }}-username">{% trans "Edit" %}</a>
+                                {% if account.pk == user.pk %}
+                                    <span class="small text-secondary align-self-center">{% trans "Current account" %}</span>
+                                {% elif account.is_active %}
+                                    <form method="post" action="{% url 'accounts:user_deactivate' account.pk %}">
+                                        {% csrf_token %}
+                                        <button class="btn btn-sm btn-outline-danger" type="submit" aria-describedby="account-{{ account.pk }}-username">{% trans "Deactivate" %}</button>
+                                    </form>
+                                {% else %}
+                                    <form method="post" action="{% url 'accounts:user_activate' account.pk %}">
+                                        {% csrf_token %}
+                                        <button class="btn btn-sm btn-outline-primary" type="submit" aria-describedby="account-{{ account.pk }}-username">{% trans "Activate" %}</button>
+                                    </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

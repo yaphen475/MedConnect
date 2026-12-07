@@ -1,8 +1,9 @@
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
 
+from apps.accounts.services import serialized_account_write
 from apps.core.permissions import role_required
 from apps.patients.forms import MedicalNotesForm, PatientForm
 from apps.patients.models import Patient
@@ -47,17 +48,23 @@ def patient_create(request):
         medical_form = MedicalNotesForm(
             request.POST if request.user.role == DOCTOR else None
         )
-        if form.is_valid() and (
-            request.user.role != DOCTOR or medical_form.is_valid()
-        ):
-            patient = form.save()
-            if request.user.role == DOCTOR and medical_form.is_valid():
-                medical_form.save(commit=False)
-                Patient.objects.filter(pk=patient.pk).update(
-                    medical_notes=medical_form.cleaned_data["medical_notes"]
-                )
-            messages.success(request, _("Patient file created."))
-            return redirect("patients:detail", pk=patient.pk)
+        patient = None
+        try:
+            with serialized_account_write():
+                if form.is_valid() and (
+                    request.user.role != DOCTOR or medical_form.is_valid()
+                ):
+                    patient = form.save()
+                    if request.user.role == DOCTOR:
+                        Patient.objects.filter(pk=patient.pk).update(
+                            medical_notes=medical_form.cleaned_data["medical_notes"]
+                        )
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            if patient is not None:
+                messages.success(request, _("Patient file created."))
+                return redirect("patients:detail", pk=patient.pk)
     else:
         form = _hide_ssn_from_secretary(PatientForm(), request.user)
         medical_form = MedicalNotesForm()
