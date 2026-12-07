@@ -9,6 +9,7 @@ from django.contrib.messages import get_messages
 from django.db import (
     IntegrityError,
     OperationalError,
+    close_old_connections,
     connection,
     connections,
     transaction,
@@ -554,6 +555,68 @@ class AgendaTests(TestCase):
             event = next(stream)
         self.assertIn(b"event: appointments-changed", event)
         self.assertIn(own_update.isoformat().encode(), event)
+
+    def test_simultaneous_agenda_streams_keep_updates_scoped_and_release_resources(self):
+        appointment = self._pending(motif="Private live note")
+        since = appointment.updated_at
+        streams = []
+        url = reverse("agenda:live_updates")
+        with patch("apps.core.sse.HEARTBEAT_INTERVAL_SECONDS", 0), patch(
+            "apps.core.sse.POLL_INTERVAL_SECONDS", 0
+        ):
+            for viewer in (self.doctor, self.patient_a, self.patient_b):
+                client = Client()
+                client.force_login(viewer)
+                response = client.get(url, {"since": since.isoformat()})
+                self.addCleanup(response.close)
+                stream = iter(response.streaming_content)
+                with self.assertNumQueries(2):
+                    self.assertEqual(next(stream), b": connected\n\n")
+                with self.assertNumQueries(3):
+                    self.assertEqual(next(stream), b": keep-alive\n\n")
+                streams.append((response, stream))
+
+            updated = since + timedelta(seconds=1)
+            Appointment.objects.filter(pk=appointment.pk).update(updated_at=updated)
+            for _, stream in streams[:2]:
+                with self.assertNumQueries(5):
+                    event = next(stream)
+                self.assertIn(f"id: {updated.isoformat()}\n".encode(), event)
+                self.assertNotIn(appointment.motif.encode(), event)
+            self.assertEqual(next(streams[2][1]), b": keep-alive\n\n")
+
+        with patch("apps.core.sse.close_old_connections", wraps=close_old_connections) as cleanup:
+            for response, stream in streams:
+                response.close()
+                self.assertIsNone(next(stream, None))
+            self.assertEqual(cleanup.call_count, len(streams))
+
+    def test_patient_agenda_stream_reconnect_uses_last_event_id_without_replay(self):
+        appointment = self._pending()
+        since = appointment.updated_at
+        last_delivered = since + timedelta(seconds=1)
+        after_disconnect = since + timedelta(seconds=2)
+        Appointment.objects.filter(pk=appointment.pk).update(updated_at=last_delivered)
+        self.client.force_login(self.patient_a)
+        url = reverse("agenda:live_updates")
+        query = {"since": since.isoformat()}
+        first = self.client.get(url, query)
+        self.addCleanup(first.close)
+        stream = iter(first.streaming_content)
+        self.assertEqual(next(stream), b": connected\n\n")
+        self.assertIn(f"id: {last_delivered.isoformat()}\n".encode(), next(stream))
+        first.close()
+
+        Appointment.objects.filter(pk=appointment.pk).update(updated_at=after_disconnect)
+        response = self.client.get(url, query, HTTP_LAST_EVENT_ID=last_delivered.isoformat())
+        self.addCleanup(response.close)
+        resumed = iter(response.streaming_content)
+        self.assertEqual(next(resumed), b": connected\n\n")
+        self.assertIn(f"id: {after_disconnect.isoformat()}\n".encode(), next(resumed))
+        with patch("apps.core.sse.HEARTBEAT_INTERVAL_SECONDS", 0), patch(
+            "apps.core.sse.POLL_INTERVAL_SECONDS", 0
+        ):
+            self.assertEqual(next(resumed), b": keep-alive\n\n")
 
     def test_doctor_cannot_confirm_a_request(self):
         appointment = self._pending()

@@ -1,6 +1,6 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import OuterRef, Subquery
+from django.db.models import FilteredRelation, OuterRef, Q, Subquery
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import formats, timezone
@@ -111,40 +111,49 @@ def thread_events(request, pk):
 
     viewer_id = request.user.pk
     language = get_language()
-    visible_messages = conversation.messages.filter(
-        conversation__participants__pk=viewer_id
+    visible_conversation = Conversation.objects.filter(
+        pk=conversation.pk, participants__pk=viewer_id
     )
 
     def poll_messages():
         nonlocal cursor
-        new_messages = list(
-            visible_messages.filter(pk__gt=cursor)
-            .select_related("sender")
-            .order_by("pk")[:100]
+        messages = list(
+            visible_conversation.annotate(
+                new_message=FilteredRelation("messages", condition=Q(messages__pk__gt=cursor))
+            )
+            .order_by("new_message__pk")
+            .values_list(
+                "new_message__pk",
+                "new_message__sender_id",
+                "new_message__sender__username",
+                "new_message__sent_at",
+                "new_message__body",
+            )[:100]
         )
-        if not new_messages:
+        if not messages:
+            return None
+        if messages[0][0] is None:
             return []
 
         events = []
-        for message in new_messages:
-            cursor = message.pk
-            with override(language):
-                sent_at = formats.date_format(
-                    timezone.localtime(message.sent_at), "SHORT_DATETIME_FORMAT"
+        with override(language):
+            for message_id, sender_id, sender, sent_at, body in messages:
+                events.append(
+                    (
+                        {
+                            "id": message_id,
+                            "sender_id": sender_id,
+                            "sender": sender,
+                            "sent_at": formats.date_format(
+                                timezone.localtime(sent_at), "SHORT_DATETIME_FORMAT"
+                            ),
+                            "body": body,
+                        },
+                        "message",
+                        message_id,
+                    )
                 )
-            events.append(
-                (
-                    {
-                        "id": message.pk,
-                        "sender_id": message.sender_id,
-                        "sender": message.sender.username,
-                        "sent_at": sent_at,
-                        "body": message.body,
-                    },
-                    "message",
-                    message.pk,
-                )
-            )
+        cursor = messages[-1][0]
         return events
 
     return streaming_response(

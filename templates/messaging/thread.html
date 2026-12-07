@@ -1,5 +1,5 @@
 {% extends "modules/layout.html" %}
-{% load i18n %}
+{% load i18n static %}
 
 {% block title %}{% trans "Conversation | MedConnect" %}{% endblock %}
 {% block module_title %}{% trans "Conversation" %}{% endblock %}
@@ -56,7 +56,9 @@
     </div>
 </form>
 
-<script>
+<script type="module">
+    import {watchVisibleEvents} from "{% static 'js/live-events.js' %}";
+
     const liveThread = document.querySelector("[data-live-thread]");
     const csrfToken = document.querySelector("[data-thread-compose] [name=csrfmiddlewaretoken]")?.value;
     let readObserver;
@@ -124,13 +126,14 @@
     }
 
     if (liveThread && "EventSource" in window) {
-        const eventUrl = `${liveThread.dataset.eventsUrl}?after=${encodeURIComponent(liveThread.dataset.lastMessageId)}`;
-        const messageStream = new EventSource(eventUrl);
+        let lastMessageId = liveThread.dataset.lastMessageId;
+        const eventUrl = () => `${liveThread.dataset.eventsUrl}?after=${encodeURIComponent(lastMessageId)}`;
 
-        messageStream.addEventListener("message", (event) => {
+        watchVisibleEvents(eventUrl, "message", (event) => {
             const message = JSON.parse(event.data);
             const messageId = event.lastEventId;
             if (liveThread.querySelector(`[data-message-id="${messageId}"]`)) {
+                lastMessageId = messageId;
                 return;
             }
 
@@ -159,6 +162,7 @@
 
             bubble.append(metadata, body);
             liveThread.appendChild(bubble);
+            lastMessageId = messageId;
             liveThread.scrollTop = liveThread.scrollHeight;
             if (!ownMessage) {
                 readObserver?.observe(bubble);

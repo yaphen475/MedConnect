@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.sessions.models import Session
 from django.core.exceptions import ValidationError
 from django.db import OperationalError, connection, connections
 from django.test import Client, TestCase, TransactionTestCase
@@ -235,6 +236,39 @@ class MessagingTests(TestCase):
             conversation=self.thread_doctor_a, sender=self.doctor, body=body
         )
 
+    def test_idle_message_poll_checks_membership_and_changes_in_three_queries(self):
+        stream, _url, _cursor, _response = self._open_message_stream()
+        with patch("apps.core.sse.POLL_INTERVAL_SECONDS", 0):
+            with patch("apps.core.sse.HEARTBEAT_INTERVAL_SECONDS", 0), self.assertNumQueries(3):
+                self.assertEqual(next(stream), b": keep-alive\n\n")
+
+            first = self._post_live_message("First pending update")
+            second = self._post_live_message("Second pending update")
+            with self.assertNumQueries(6):
+                self.assertTrue(next(stream).startswith(f"id: {first.pk}\n".encode()))
+            with self.assertNumQueries(3):
+                self.assertTrue(next(stream).startswith(f"id: {second.pk}\n".encode()))
+
+            self.thread_doctor_a.participants.remove(self.patient_a)
+            with self.assertNumQueries(3), self.assertRaises(StopIteration):
+                next(stream)
+
+    def test_message_stream_expires_before_delivering_another_buffered_event(self):
+        stream, url, _cursor, _response = self._open_message_stream()
+        self._post_live_message("Before session expiry")
+        pending = self._post_live_message("Private update after session expiry")
+        self.assertIn(b"Before session expiry", next(stream))
+
+        session_key = self.client.cookies[settings.SESSION_COOKIE_NAME].value
+        Session.objects.filter(session_key=session_key).update(
+            expire_date=timezone.now() - timedelta(seconds=1)
+        )
+        with self.assertRaises(StopIteration):
+            next(stream)
+        pending.refresh_from_db()
+        self.assertIsNone(pending.read_at)
+        self.assertRedirects(self.client.get(url), f'{reverse("accounts:login")}?next={url}')
+
     def _assert_message_stream_ends(self, stream):
         message = self._post_live_message("Private update after revocation")
         with self.assertRaises(StopIteration):
@@ -298,13 +332,13 @@ class MessagingTests(TestCase):
         self.assertIsNone(second.read_at)
 
     def test_reconnected_stream_does_not_mark_replayed_messages_read(self):
-        stream, url, _cursor, response = self._open_message_stream()
+        stream, url, cursor, response = self._open_message_stream()
         first = self._post_live_message("First connection")
         self.assertIn(b"First connection", next(stream))
         response.close()
         replayed = self._post_live_message("Replay after reconnect")
 
-        response = self.client.get(url, HTTP_LAST_EVENT_ID=str(first.pk))
+        response = self.client.get(url, {"after": cursor}, HTTP_LAST_EVENT_ID=str(first.pk))
         self.addCleanup(response.close)
         stream = iter(response.streaming_content)
         self.assertEqual(next(stream), b": connected\n\n")
@@ -313,6 +347,31 @@ class MessagingTests(TestCase):
         replayed.refresh_from_db()
         self.assertIsNone(first.read_at)
         self.assertIsNone(replayed.read_at)
+
+    def test_new_message_stream_resumes_from_explicit_cursor_across_poll_batches(self):
+        stream, url, _cursor, response = self._open_message_stream()
+        messages = Message.objects.bulk_create(
+            Message(conversation=self.thread_doctor_a, sender=self.doctor, body=f"Update {index}")
+            for index in range(103)
+        )
+        for message in messages[:2]:
+            self.assertTrue(next(stream).startswith(f"id: {message.pk}\n".encode()))
+        response.close()
+
+        response = self.client.get(url, {"after": messages[1].pk})
+        self.addCleanup(response.close)
+        resumed = iter(response.streaming_content)
+        self.assertEqual(next(resumed), b": connected\n\n")
+        with patch("apps.core.sse.POLL_INTERVAL_SECONDS", 0):
+            for message in messages[2:102]:
+                self.assertTrue(next(resumed).startswith(f"id: {message.pk}\n".encode()))
+            with self.assertNumQueries(6):
+                self.assertTrue(next(resumed).startswith(f"id: {messages[-1].pk}\n".encode()))
+            with patch("apps.core.sse.HEARTBEAT_INTERVAL_SECONDS", 0):
+                self.assertEqual(next(resumed), b": keep-alive\n\n")
+                with self.assertNumQueries(3):
+                    self.assertEqual(next(resumed), b": keep-alive\n\n")
+        self.assertFalse(self.thread_doctor_a.messages.filter(read_at__isnull=False).exists())
 
     def test_acknowledgment_requires_csrf_and_updates_only_listed_incoming_messages(self):
         client = Client(enforce_csrf_checks=True)

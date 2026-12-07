@@ -8,7 +8,7 @@ from django.http import StreamingHttpResponse
 
 
 POLL_INTERVAL_SECONDS = 1
-HEARTBEAT_INTERVAL_SECONDS = 15
+HEARTBEAT_INTERVAL_SECONDS = 5
 
 
 def encode_event(data, event, event_id):
@@ -20,17 +20,20 @@ def encode_event(data, event, event_id):
 def event_stream(poll_events, is_authorized):
     try:
         close_old_connections()
-        if not is_authorized():
+        if not is_authorized(verify_resource=True):
             return
         yield ": connected\n\n"
         last_heartbeat = time.monotonic()
         while True:
             close_old_connections()
-            if not is_authorized():
+            if not is_authorized(verify_resource=False):
                 return
-            for data, event, event_id in poll_events():
+            events = poll_events()
+            if events is None:
+                return
+            for data, event, event_id in events:
                 chunk = encode_event(data, event, event_id)
-                if not is_authorized():
+                if not is_authorized(verify_resource=True):
                     return
                 yield chunk
                 last_heartbeat = time.monotonic()
@@ -50,7 +53,7 @@ def streaming_response(request, poll_events, *, can_access=None):
     user_id = request.user.pk
     role = request.user.role
 
-    def is_authorized():
+    def is_authorized(*, verify_resource):
         if not session_key:
             return False
         session = session_store(session_key=session_key)
@@ -61,7 +64,7 @@ def streaming_response(request, poll_events, *, can_access=None):
             and user.is_active
             and user.pk == user_id
             and user.role == role
-            and (can_access is None or can_access(user))
+            and (not verify_resource or can_access is None or can_access(user))
         )
 
     response = StreamingHttpResponse(
