@@ -1,7 +1,7 @@
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import translation
 from django.utils.html import escape
@@ -12,6 +12,7 @@ from apps.chatbot.knowledge import DOCS, FALLBACK, INTRO, REFUSAL
 User = get_user_model()
 
 
+@override_settings(CHATBOT_RAG_ENABLED=False)
 class DocumentaryRetrievalTests(SimpleTestCase):
     def test_document_ids_remain_stable(self):
         self.assertEqual(
@@ -161,6 +162,7 @@ class DocumentaryRetrievalTests(SimpleTestCase):
                 self.assertFalse(result["refused"])
 
 
+@override_settings(CHATBOT_RAG_ENABLED=False)
 class ChatbotTests(TestCase):
     @classmethod
     def setUpTestData(cls):

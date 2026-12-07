@@ -1,3 +1,4 @@
+from os import getenv
 from pathlib import Path
 
 
@@ -81,6 +82,11 @@ TIME_ZONE = "Europe/Paris"
 USE_I18N = True
 
 USE_TZ = True
+
+CHATBOT_RAG_ENABLED = getenv("MEDCONNECT_RAG_ENABLED") == "1"
+CHATBOT_OLLAMA_ENDPOINT = getenv("MEDCONNECT_OLLAMA_ENDPOINT", "http://127.0.0.1:11434")
+CHATBOT_OLLAMA_MODEL = getenv("MEDCONNECT_OLLAMA_MODEL", "qwen2.5:1.5b")
+CHATBOT_OLLAMA_TIMEOUT = getenv("MEDCONNECT_OLLAMA_TIMEOUT", "30")
 
 STATIC_URL = "static/"
 

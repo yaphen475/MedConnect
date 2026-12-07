@@ -1316,6 +1316,39 @@ msgstr "Langue"
 msgid "Select language"
 msgstr "Choisir la langue"
 
+msgid "Generated locally"
+msgstr "Générée localement"
+
+msgid "Predefined reply"
+msgstr "Réponse prédéfinie"
+
+msgid "Hello!"
+msgstr "Bonjour !"
+
+msgid "Hello! Ask me how MedConnect works or try an example question."
+msgstr "Bonjour ! Posez-moi une question sur le fonctionnement de MedConnect ou choisissez un exemple."
+
+msgid "I can explain opening hours, the practice's privacy rules, and what each MedConnect role can access."
+msgstr "Je peux expliquer les horaires d’ouverture, les règles de confidentialité du cabinet et les droits d’accès de chaque rôle dans MedConnect."
+
+msgid "I can explain opening hours, how to use the cabinet schedule, where to find consultation reports and demonstration prescriptions, and how to contact the secretary."
+msgstr "Je peux expliquer les horaires d’ouverture, comment utiliser le planning du cabinet, où trouver les comptes rendus de consultation et les ordonnances de démonstration, et comment contacter la secrétaire."
+
+msgid "I can explain opening hours, how to use the cabinet schedule, how to process appointment requests, and how to use internal messaging."
+msgstr "Je peux expliquer les horaires d’ouverture, comment utiliser le planning du cabinet, traiter les demandes de rendez-vous et utiliser la messagerie interne."
+
+msgid "I can explain opening hours, how to request and track appointments, where to find your reports and prescriptions, and how to contact the secretary."
+msgstr "Je peux expliquer les horaires d’ouverture, comment demander et suivre des rendez-vous, où trouver vos comptes rendus et ordonnances, et comment contacter la secrétaire."
+
+msgid "Documentary answer"
+msgstr "Réponse documentaire"
+
+msgid "Local generation unavailable. Showing a documentary answer."
+msgstr "Génération locale indisponible. Affichage d’une réponse documentaire."
+
+msgid "The local model did not return a verifiable answer from the cabinet documents."
+msgstr "Le modèle local n’a pas fourni de réponse vérifiable à partir des documents du cabinet."
+
 msgid "Cabinet Schedule"
 msgstr "Planning du cabinet"
 

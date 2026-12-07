@@ -28,7 +28,14 @@
                         <div>{{ entry.question }}</div>
                     </div>
                     <div class="message-bubble chat-answer">
-                        <div class="message-meta"><i class="bi bi-robot"></i> {% trans "MedConnect assistant" %}</div>
+                        <div class="message-meta">
+                            <i class="bi bi-robot"></i> {% trans "MedConnect assistant" %}
+                            {% if entry.mode == 'generated' %} · {% trans "Generated locally" %}
+                            {% elif entry.mode == 'predefined' %} · {% trans "Predefined reply" %}
+                            {% elif entry.mode == 'documentary_fallback' %} · {% trans "Local generation unavailable. Showing a documentary answer." %}
+                            {% elif entry.sources %} · {% trans "Documentary answer" %}
+                            {% endif %}
+                        </div>
                         <div style="white-space: pre-wrap;">{{ entry.answer }}</div>
                         {% if entry.sources %}
                             <div class="chat-sources mt-2">

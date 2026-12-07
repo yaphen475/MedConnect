@@ -30,6 +30,48 @@ python manage.py runserver
 
 Open `http://127.0.0.1:8000/login/` and authenticate with a demo username and the configured password.
 
+## Optional local chatbot generation (US-19)
+
+The assistant starts in documentary FAQ mode. To enable local generation on Windows, first install Ollama manually from PowerShell while online. Use an Ollama release that supports the explicit `:local` model source, such as v0.40.21. [Ollama for Windows](https://docs.ollama.com/windows) · [Ollama release](https://github.com/ollama/ollama/releases/tag/v0.40.21)
+
+```powershell
+winget install --id Ollama.Ollama --exact --source winget
+```
+
+Open a new PowerShell window so `ollama` is on PATH. Quit the Ollama tray app if it already started the server. In the first terminal, start a loopback-only server with cloud features disabled and leave it running. [Ollama local-only configuration](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
+
+```powershell
+$env:OLLAMA_HOST = "127.0.0.1:11434"
+$env:OLLAMA_NO_CLOUD = "1"
+ollama serve
+```
+
+In a second terminal, pull the model once while online. Ollama stores the weights outside the repository by default. From the MedConnect directory, activate the existing virtual environment and start Django with generation enabled. [Qwen2.5 model tags](https://ollama.com/library/qwen2.5/tags)
+
+```powershell
+ollama pull qwen2.5:1.5b
+ollama list
+.venv\Scripts\Activate.ps1
+$env:MEDCONNECT_RAG_ENABLED = "1"
+$env:MEDCONNECT_OLLAMA_ENDPOINT = "http://127.0.0.1:11434"
+$env:MEDCONNECT_OLLAMA_MODEL = "qwen2.5:1.5b"
+$env:MEDCONNECT_OLLAMA_TIMEOUT = "30"
+python manage.py runserver
+```
+
+The endpoint accepts `127.0.0.1`, `localhost` (mapped to IPv4 loopback), or `[::1]` with an optional port. Set the model to an installed local name and tag. Django adds Ollama's `:local` source suffix and sends the current question, language, authenticated role, and numbered sentences from matching passages to `/api/chat`. The response schema limits selections to references from that request. Django checks those references and builds the displayed answer and citations from the original documents. Relevance still depends on retrieval and sentence selection. [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs)
+
+Django logs failure categories such as `timeout`, `invalid_selection_json`, and `unknown_sentence_ref`. The logs contain category names only. If a cold CPU start hits the socket timeout, set `$env:MEDCONNECT_OLLAMA_TIMEOUT = "60"` and restart Django.
+
+For an offline demonstration, finish the model pull and Python setup before disconnecting. Open the Assistant from a signed-in demo account, then try “When does the practice open?” and “À quelle heure ouvrez-vous ?” with the corresponding UI languages. Verify that **Generated locally** appears with the opening-hours source. Try a two-topic question and a medical refusal. Stop Ollama and repeat a supported question to verify the **documentary fallback** label. A fully styled demo in a fresh offline browser also requires local copies of the shared Bootstrap and icon assets, which the base layout currently loads from a CDN.
+
+To return to FAQ mode, stop Django with Ctrl+C and restart it in the same terminal with generation disabled. The model stays available for later use.
+
+```powershell
+$env:MEDCONNECT_RAG_ENABLED = "0"
+python manage.py runserver
+```
+
 ## Custom styles
 
 Edit `styles/accounts.scss` for shared layout, authentication, and UI controls, and `styles/modules.scss` for module-specific styles. Shared theme properties, breakpoints, and the focus outline live in `styles/_theme.scss`.

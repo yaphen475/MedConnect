@@ -37,7 +37,7 @@ python manage.py test
 | Patient history | `/dossiers/patient/<id>/` | Doctor | US-12 |
 | Prescriptions | `/dossiers/prescriptions/` | Doctor, Patient (own) | US-13, US-14 |
 | Messaging | `/messaging/` | Doctor, Secretary, Patient (admin excluded) | US-15, US-16, US-17, RG-11/12 |
-| Documentary assistant | `/chatbot/` | Everyone | US-19, RG-13 |
+| Cabinet assistant with optional local RAG | `/chatbot/` | Everyone | US-19, RG-13 |
 
 ## Architecture
 
@@ -65,8 +65,9 @@ python manage.py test
 * RG-12: the technical administrator has no access to patient data, medical
   records or message content (403).
 * RG-13: the assistant refuses recognized medical advice, diagnosis, and
-  prescription requests. It quotes approved FAQ entries and cites the entries
-  used in the response.
+  prescription requests. It retrieves role-appropriate FAQ passages and cites
+  only documents that contribute text to the response.
+  [Local generation setup](../README.md#optional-local-chatbot-generation-us-19)
 
 ## Known integration point (for the team)
 

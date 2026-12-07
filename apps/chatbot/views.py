@@ -1,40 +1,15 @@
 from django.contrib import messages
 from django.shortcuts import render
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext
 from django.views.decorators.http import require_POST
 
-from apps.accounts.models import User
 from apps.chatbot import retrieval
+from apps.chatbot.conversation import EXAMPLES
 from apps.core.permissions import role_required
 
 HISTORY_KEY = "chatbot_history"
 MAX_HISTORY = 20
 MAX_QUESTION_LENGTH = 300
-
-OPENING_HOURS = gettext_lazy("Quels sont les horaires d'ouverture du cabinet ?")
-CONTACT = gettext_lazy("Comment contacter la secrétaire ?")
-EXAMPLES = {
-    User.Role.ADMIN: (
-        OPENING_HOURS,
-        gettext_lazy("Quelles sont les règles de confidentialité ?"),
-    ),
-    User.Role.DOCTOR: (
-        OPENING_HOURS,
-        gettext_lazy("Où consulter les comptes rendus médicaux ?"),
-        CONTACT,
-    ),
-    User.Role.SECRETARY: (
-        OPENING_HOURS,
-        gettext_lazy("Comment confirmer une demande de rendez-vous ?"),
-        CONTACT,
-    ),
-    User.Role.PATIENT: (
-        OPENING_HOURS,
-        gettext_lazy("Comment demander un rendez-vous ?"),
-        gettext_lazy("Comment retrouver mes ordonnances ?"),
-        CONTACT,
-    ),
-}
 
 
 @role_required("DOCTOR", "SECRETARY", "PATIENT", "ADMIN")
@@ -64,6 +39,7 @@ def chat(request):
                     "sources": result["sources"],
                     "source_ids": result["source_ids"],
                     "refused": result["refused"],
+                    "mode": result["mode"],
                 }
             )
             history = history[-MAX_HISTORY:]
