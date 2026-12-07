@@ -1,6 +1,6 @@
 > Source : `MedConnect_Product_Backlog.pdf` fourni par l'equipe.
 > **CECI EST LE BACKLOG DE REFERENCE** pour le developpement (P0 = MVP).
-> Matrice de propriete des fichiers + premieres taches : voir CONTRIBUTING.md.
+> Voir le [bilan de livraison](DELIVERY_AUDIT.md) pour l’état des user stories et les preuves de validation.
 
 ---
 
