@@ -11,9 +11,9 @@
         <h1>{% if is_doctor %}{% trans "Medical reports" %}{% else %}{% trans "My medical reports" %}{% endif %}</h1>
         <p>
             {% if is_doctor %}
-                {% trans "Comptes rendus of every consultation — hidden from the secretary." %}
+                {% trans "Review the practice’s consultation reports." %}
             {% else %}
-                {% trans "Your own consultations, in chronological order." %}
+                {% trans "Your consultation reports, in chronological order." %}
             {% endif %}
         </p>
     </div>
@@ -37,7 +37,7 @@
             <tbody>
                 {% for report in reports %}
                     <tr>
-                        <td class="fw-semibold">{{ report.consultation_date|date:'d/m/Y' }}</td>
+                        <td class="fw-semibold">{{ report.consultation_date|date:"SHORT_DATE_FORMAT" }}</td>
                         <td>{{ report.patient }}</td>
                         <td>
                             <details>

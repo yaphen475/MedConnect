@@ -306,7 +306,7 @@ class ChatbotTests(TestCase):
             ),
             (
                 self.doctor, "en", "Where can I see medical reports?",
-                "comptes-rendus", "Medical Records",
+                "comptes-rendus", "Medical Reports",
             ),
             (
                 self.patient, "fr", "Où puis-je voir mes comptes rendus ?",

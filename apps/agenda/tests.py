@@ -317,7 +317,7 @@ class AgendaTests(TestCase):
             HTTP_ACCEPT_LANGUAGE="fr",
         )
         self.assertContains(
-            response, "Curseur de mise à jour des rendez-vous invalide.", status_code=400
+            response, "Le repère de mise à jour des rendez-vous est invalide.", status_code=400
         )
 
     def test_secretary_validation_errors_never_expose_private_notes(self):
@@ -810,8 +810,8 @@ class AgendaTests(TestCase):
         )
         self.client.force_login(self.secretary)
         response = self.client.get(reverse("agenda:requests"))
-        self.assertContains(response, "16:00")
-        self.assertContains(response, "16:30")  # recent decisions block
+        self.assertContains(response, "4 p.m.")
+        self.assertContains(response, "4:30 p.m.")
         self.assertContains(response, "data-appointment-events")
         self.assertEqual(response.status_code, 200)
 

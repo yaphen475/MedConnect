@@ -8,8 +8,8 @@
 <section class="dashboard-heading">
     <div>
         <span class="eyebrow">{% trans "Agenda" %}</span>
-        <h1>{% blocktrans with day_label=day|date:'l d F Y' %}Schedule — {{ day_label }}{% endblocktrans %}</h1>
-        <p>{% blocktrans with count=available_count %}{{ count }} free slot(s) automatically detected for this day.{% endblocktrans %}</p>
+        <h1>{% blocktrans with weekday=day|date:"l" day_label=day|date:"DATE_FORMAT" %}Schedule for {{ weekday }}, {{ day_label }}{% endblocktrans %}</h1>
+        <p>{% blocktrans count count=available_count %}{{ count }} appointment slot available.{% plural %}{{ count }} appointment slots available.{% endblocktrans %}</p>
     </div>
     {% if is_secretary %}
         <a class="btn btn-primary" href="{% url 'agenda:create' %}?date={{ day|date:'Y-m-d' }}"><i class="bi bi-calendar-plus"></i> {% trans "New appointment" %}</a>
@@ -19,11 +19,11 @@
 <div class="module-toolbar">
     <div class="d-flex flex-wrap align-items-center gap-2">
         {% if previous_day %}
-            <a class="btn btn-sm btn-outline-primary" href="?date={{ previous_day|date:'Y-m-d' }}"><i class="bi bi-chevron-left"></i> {{ previous_day|date:'d/m/Y' }}</a>
+            <a class="btn btn-sm btn-outline-primary" href="?date={{ previous_day|date:'Y-m-d' }}"><i class="bi bi-chevron-left"></i> {{ previous_day|date:"SHORT_DATE_FORMAT" }}</a>
         {% endif %}
-        <strong>{{ day|date:'d/m/Y' }}</strong>
+        <strong>{{ day|date:"SHORT_DATE_FORMAT" }}</strong>
         {% if next_day %}
-            <a class="btn btn-sm btn-outline-primary" href="?date={{ next_day|date:'Y-m-d' }}">{{ next_day|date:'d/m/Y' }} <i class="bi bi-chevron-right"></i></a>
+            <a class="btn btn-sm btn-outline-primary" href="?date={{ next_day|date:'Y-m-d' }}">{{ next_day|date:"SHORT_DATE_FORMAT" }} <i class="bi bi-chevron-right"></i></a>
         {% endif %}
     </div>
     {% if is_secretary %}
@@ -46,7 +46,7 @@
             <tbody>
                 {% for appointment in appointments %}
                     <tr>
-                        <td class="fw-semibold">{{ appointment.start_time|date:'H:i' }}</td>
+                        <td class="fw-semibold">{{ appointment.start_time|time:"TIME_FORMAT" }}</td>
                         <td>{{ appointment.patient }}</td>
                         {% if show_private_notes %}<td>{{ appointment.motif|default:"—" }}</td>{% endif %}
                         <td>

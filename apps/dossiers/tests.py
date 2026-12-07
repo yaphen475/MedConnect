@@ -392,5 +392,5 @@ class DossiersPermissionTests(TestCase):
             },
             follow=True,
         )
-        self.assertContains(response, "Add at least one medication line")
+        self.assertContains(response, "Add at least one medication.")
         self.assertFalse(Prescription.objects.filter(title="Vide").exists())

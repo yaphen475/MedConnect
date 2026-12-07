@@ -7,7 +7,7 @@ from django.db.models import Max
 from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.dateparse import parse_datetime
-from django.utils import timezone
+from django.utils import formats, timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_POST
 
@@ -104,8 +104,8 @@ def slot_request(request):
             "secretary."
         )
         % {
-            "date": f"{appointment.date:%d/%m/%Y}",
-            "time": f"{appointment.start_time:%H:%M}",
+            "date": formats.date_format(appointment.date),
+            "time": formats.time_format(appointment.start_time),
         },
     )
     return redirect("agenda:my")
@@ -213,8 +213,8 @@ def confirm_request(request, pk):
             )
             % {
                 "patient": appointment.patient,
-                "date": f"{appointment.date:%d/%m/%Y}",
-                "time": f"{appointment.start_time:%H:%M}",
+                "date": formats.date_format(appointment.date),
+                "time": formats.time_format(appointment.start_time),
             },
         )
     return redirect("agenda:requests")

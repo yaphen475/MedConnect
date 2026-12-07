@@ -13,6 +13,7 @@ class AccountFieldsMixin:
             field.widget.attrs["class"] = (
                 "form-select" if name == "role" else "form-control"
             )
+        self.fields["username"].label = _("Username")
         self.fields["role"].label = _("Role")
 
 

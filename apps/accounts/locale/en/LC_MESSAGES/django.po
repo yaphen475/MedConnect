@@ -54,7 +54,7 @@ msgstr ""
 
 #: .\apps\accounts\views.py:25
 msgid "Medical Records"
-msgstr ""
+msgstr "Medical Reports"
 
 #: .\apps\accounts\views.py:32
 msgid "Appointment Requests"
@@ -70,7 +70,7 @@ msgstr ""
 
 #: .\apps\accounts\views.py:54
 msgid "Request Appointment"
-msgstr ""
+msgstr "Request an Appointment"
 
 #: .\apps\accounts\views.py:59 .\templates\dossiers\history.html:41
 #: .\templates\dossiers\prescription_list.html:5
@@ -130,7 +130,7 @@ msgstr "Cancelled"
 
 #: .\apps\agenda\views.py:62
 msgid "Please choose one of the proposed slots."
-msgstr ""
+msgstr "Select one of the available appointment slots."
 
 #: .\apps\agenda\views.py:69
 msgid "This slot is no longer available, please pick another one."
@@ -139,7 +139,7 @@ msgstr ""
 #: .\apps\agenda\views.py:91
 #, python-format
 msgid "Request sent for %(date)s at %(time)s — waiting for the secretary."
-msgstr ""
+msgstr "Request sent for %(date)s at %(time)s. Awaiting confirmation from the secretary."
 
 #: .\apps\agenda\views.py:144 .\apps\agenda\views.py:189
 msgid "This request has already been processed."
@@ -184,7 +184,7 @@ msgid "Appointment cancelled, the slot is available again."
 msgstr ""
 
 msgid "Horaires du cabinet"
-msgstr "Cabinet opening hours"
+msgstr "Practice opening hours"
 
 msgid "Le cabinet est ouvert du lundi au vendredi, de 9 h à 17 h (heure de Paris). Les créneaux durent 30 minutes. Le cabinet est fermé le samedi et le dimanche."
 msgstr "The practice is open Monday to Friday, from 9:00 AM to 5:00 PM (Paris time). Slots are 30 minutes. The practice is closed on Saturday and Sunday."
@@ -193,13 +193,13 @@ msgid "Demander un rendez-vous"
 msgstr "Request an appointment"
 
 msgid "Connectez-vous avec votre compte patient, ouvrez « Demander un rendez-vous », choisissez un créneau libre et envoyez votre demande. Elle reste en attente jusqu’à la décision de la secrétaire."
-msgstr "Sign in with your patient account, open “Request Appointment”, choose an available slot, and submit your request. It stays pending until the secretary makes a decision."
+msgstr "Sign in with your patient account, open “Request an Appointment”, choose an available slot, and submit your request. It stays pending until the secretary makes a decision."
 
 msgid "Les patients envoient leurs demandes depuis leur espace patient. Ouvrez « Demandes de rendez-vous » pour les traiter. Vous pouvez aussi ajouter directement un rendez-vous confirmé depuis « Planning du cabinet »."
-msgstr "Patients submit requests from their patient workspace. Open “Appointment Requests” to process them. You can also add a confirmed appointment directly from “Cabinet Schedule”."
+msgstr "Patients submit requests from their patient workspace. Open “Appointment Requests” to process them. You can also add a confirmed appointment directly from “Practice Schedule”."
 
 msgid "Les patients demandent un rendez-vous depuis leur espace patient. La secrétaire traite les demandes. Consultez « Planning du cabinet » pour voir les rendez-vous."
-msgstr "Patients request appointments from their patient workspace. The secretary processes requests. Open “Cabinet Schedule” to see appointments."
+msgstr "Patients request appointments from their patient workspace. The secretary processes requests. Open “Practice Schedule” to see appointments."
 
 msgid "Suivre mes demandes et rendez-vous"
 msgstr "Track my requests and appointments"
@@ -208,10 +208,10 @@ msgid "Ouvrez « Mes rendez-vous » pour consulter vos rendez-vous et l’état 
 msgstr "Open “My appointments” to see your appointments and request statuses. The statuses are “Pending”, “Confirmed”, “Refused”, and “Cancelled”."
 
 msgid "Ouvrez « Demandes de rendez-vous » pour voir les demandes en attente et les décisions récentes. Les rendez-vous d’une journée sont visibles dans « Planning du cabinet »."
-msgstr "Open “Appointment Requests” to see pending requests and recent decisions. To see the appointments for a given day, open “Cabinet Schedule”."
+msgstr "Open “Appointment Requests” to see pending requests and recent decisions. To see the appointments for a given day, open “Practice Schedule”."
 
 msgid "Ouvrez « Planning du cabinet » et choisissez une date pour consulter les rendez-vous et leurs statuts. La secrétaire traite les demandes."
-msgstr "Open “Cabinet Schedule” and select a date to view appointments and their statuses. The secretary processes requests."
+msgstr "Open “Practice Schedule” and select a date to view appointments and their statuses. The secretary processes requests."
 
 msgid "Retrouver mes ordonnances"
 msgstr "Find my prescriptions"
@@ -229,7 +229,7 @@ msgid "Ouvrez « Mes comptes rendus médicaux ». Vous pouvez y consulter vos pr
 msgstr "Open “My Medical Reports” to read your own available consultation reports."
 
 msgid "Ouvrez « Dossiers médicaux » pour consulter les comptes rendus. L’historique d’une fiche patient présente ses comptes rendus par date de consultation."
-msgstr "Open “Medical Records” to review consultation reports. A patient file's history lists the patient's reports by consultation date."
+msgstr "Open “Medical Reports” to review consultation reports. A patient file's history lists the patient's reports by consultation date."
 
 msgid "Contacter la secrétaire"
 msgstr "Contact the secretary"
@@ -253,22 +253,22 @@ msgid "La secrétaire confirme ou refuse les demandes de rendez-vous. Pour deman
 msgstr "The secretary confirms or refuses appointment requests. To request a cancellation, contact the secretary in “Messaging”."
 
 msgid "Confirmez ou refusez une demande dans « Demandes de rendez-vous ». Pour annuler un rendez-vous confirmé, utilisez « Planning du cabinet ». Un créneau à venir redevient alors disponible."
-msgstr "Confirm or refuse a request in “Appointment Requests”. To cancel a confirmed appointment, use “Cabinet Schedule”. A future slot then becomes available again."
+msgstr "Confirm or refuse a request in “Appointment Requests”. To cancel a confirmed appointment, use “Practice Schedule”. A future slot then becomes available again."
 
 msgid "La secrétaire confirme ou refuse les demandes et peut annuler les rendez-vous confirmés. Consultez « Planning du cabinet » pour voir le statut des rendez-vous."
-msgstr "The secretary confirms or refuses requests and can cancel confirmed appointments. Open “Cabinet Schedule” to see appointment statuses."
+msgstr "The secretary confirms or refuses requests and can cancel confirmed appointments. Open “Practice Schedule” to see appointment statuses."
 
 msgid "Je ne peux pas répondre à cette question : l'assistant ne fournit jamais de diagnostic, de conseil médical ni de prescription. Pour un avis médical, contactez votre médecin ou la secrétaire du cabinet."
-msgstr "I cannot answer this question: the assistant never provides a diagnosis, medical advice or a prescription. For medical advice, contact your doctor or the cabinet's secretary."
+msgstr "I cannot answer this question: the assistant never provides a diagnosis, medical advice or a prescription. For medical advice, contact your doctor or the practice’s secretary."
 
 msgid "D'après la base documentaire du cabinet, voici l'information utile :"
-msgstr "According to the cabinet's documentary base, here is the useful information:"
+msgstr "Here is what the practice documents say."
 
 msgid "Je n'ai pas trouvé assez d'informations dans les documents du cabinet pour répondre à votre question. Essayez de poser une question précise sur le fonctionnement du cabinet."
-msgstr "I couldn't find enough information in the cabinet documents to answer your question. Try asking a specific question about how the practice works."
+msgstr "I couldn't find enough information in the practice documents to answer your question. Try asking a specific question about how the practice works."
 
 msgid "Quels sont les horaires d'ouverture du cabinet ?"
-msgstr "What are the cabinet's opening hours?"
+msgstr "What are the practice’s opening hours?"
 
 msgid "Comment demander un rendez-vous ?"
 msgstr "How do I request an appointment?"
@@ -309,7 +309,7 @@ msgstr ""
 
 #: .\apps\dossiers\forms.py:50
 msgid "Issued date"
-msgstr ""
+msgstr "Date issued"
 
 #: .\apps\dossiers\forms.py:52
 msgid "Notes"
@@ -337,7 +337,7 @@ msgstr ""
 
 #: .\apps\dossiers\views.py:110
 msgid "Add at least one medication line."
-msgstr ""
+msgstr "Add at least one medication."
 
 #: .\apps\dossiers\views.py:119
 msgid "Prescription saved."
@@ -564,11 +564,11 @@ msgstr ""
 
 #: .\templates\agenda\agenda.html:4
 msgid "Cabinet schedule | MedConnect"
-msgstr ""
+msgstr "Practice schedule | MedConnect"
 
 #: .\templates\agenda\agenda.html:5 .\templates\modules\layout.html:37
 msgid "Cabinet schedule"
-msgstr ""
+msgstr "Practice schedule"
 
 #: .\templates\agenda\agenda.html:10
 msgid "Agenda"
@@ -576,12 +576,7 @@ msgstr ""
 
 #: .\templates\agenda\agenda.html:11
 #, python-format
-msgid "Schedule — %(day_label)s"
-msgstr ""
-
-#: .\templates\agenda\agenda.html:12
-#, python-format
-msgid "%(count)s free slot(s) automatically detected for this day."
+msgid "Schedule for %(weekday)s, %(day_label)s"
 msgstr ""
 
 #: .\templates\agenda\agenda.html:26 .\templates\agenda\requests.html:5
@@ -613,7 +608,7 @@ msgstr ""
 
 #: .\templates\agenda\agenda.html:73
 msgid "No appointment on this day."
-msgstr ""
+msgstr "No appointments for this date."
 
 #: .\templates\agenda\appointment_form.html:10
 #: .\templates\agenda\requests.html:10
@@ -672,7 +667,7 @@ msgstr ""
 
 #: .\templates\agenda\requests.html:22
 msgid "Requested for"
-msgstr ""
+msgstr "Requested date"
 
 #: .\templates\agenda\requests.html:25
 msgid "Sent on"
@@ -723,7 +718,7 @@ msgid "Available slots"
 msgstr ""
 
 #: .\templates\agenda\slots.html:12
-msgid "Select a free slot: your request stays « En attente » until the secretary confirms it."
+msgid "Choose an available slot. Your request stays pending until the secretary confirms it."
 msgstr ""
 
 #: .\templates\agenda\slots.html:24
@@ -747,7 +742,7 @@ msgid "Practice closed"
 msgstr ""
 
 #: .\templates\agenda\slots.html:51
-msgid "The practice is open Monday to Friday, 09:00 → 17:00."
+msgid "The practice is open Monday to Friday, from 9 a.m. to 5 p.m. (Paris time)."
 msgstr ""
 
 #: .\templates\agenda\slots.html:56
@@ -755,7 +750,7 @@ msgid "No slot available"
 msgstr ""
 
 #: .\templates\agenda\slots.html:57
-msgid "All the slots of this day are already confirmed. Please check another day."
+msgid "There are no available slots for this day. Please choose another date."
 msgstr ""
 
 #: .\templates\chatbot\chat.html:4
@@ -768,11 +763,11 @@ msgstr ""
 
 #: .\templates\chatbot\chat.html:11
 msgid "Cabinet assistant"
-msgstr ""
+msgstr "Practice assistant"
 
 #: .\templates\chatbot\chat.html:12
 msgid "Answers are built from the cabinet documentary base; the sources used are displayed."
-msgstr ""
+msgstr "Answers about the practice use its documents and show their sources."
 
 #: .\templates\chatbot\chat.html:17
 msgid "Clear"
@@ -796,7 +791,7 @@ msgstr ""
 
 #: .\templates\chatbot\chat.html:45
 msgid "Example questions are on the right — or type your own below."
-msgstr ""
+msgstr "Choose an example or type your question below."
 
 #: .\templates\chatbot\chat.html:54
 msgid "Your question…"
@@ -872,11 +867,11 @@ msgid "Doctor workspace"
 msgstr ""
 
 #: .\templates\dossiers\prescription_form.html:12
-msgid "Prescription of demonstration — no medical value."
+msgid "Demonstration prescription with no medical value."
 msgstr ""
 
 #: .\templates\dossiers\prescription_form.html:33
-msgid "Medication lines"
+msgid "Medications"
 msgstr ""
 
 #: .\templates\dossiers\prescription_list.html:4
@@ -903,7 +898,7 @@ msgstr ""
 
 #: .\templates\dossiers\prescription_list.html:41
 msgid "No line."
-msgstr ""
+msgstr "No medications listed."
 
 #: .\templates\dossiers\prescription_list.html:51
 msgid "No prescription"
@@ -923,11 +918,11 @@ msgstr ""
 
 #: .\templates\dossiers\reports.html:4
 msgid "Medical records | MedConnect"
-msgstr ""
+msgstr "Medical reports | MedConnect"
 
 #: .\templates\dossiers\reports.html:5 .\templates\modules\layout.html:60
 msgid "Medical records"
-msgstr ""
+msgstr "Medical reports"
 
 #: .\templates\dossiers\reports.html:11
 msgid "Medical reports"
@@ -938,11 +933,11 @@ msgid "My medical reports"
 msgstr ""
 
 #: .\templates\dossiers\reports.html:14
-msgid "Comptes rendus of every consultation — hidden from the secretary."
+msgid "Review the practice’s consultation reports."
 msgstr ""
 
 #: .\templates\dossiers\reports.html:16
-msgid "Your own consultations, in chronological order."
+msgid "Your consultation reports, in chronological order."
 msgstr ""
 
 #: .\templates\dossiers\reports.html:51
@@ -1113,7 +1108,7 @@ msgid "Medical information is not part of your profile."
 msgstr ""
 
 #: .\templates\patients\form.html:12
-msgid "Administrative fields are mandatory for the follow-up of the patient."
+msgid "Enter the patient’s administrative information."
 msgstr ""
 
 #: .\templates\patients\form.html:25
@@ -1201,3 +1196,24 @@ msgstr "You cannot deactivate or demote your own administrator account."
 
 msgid "The role cannot change because this account is linked to protected records."
 msgstr "The role cannot change because this account is linked to protected records."
+
+msgid "Cabinet Schedule"
+msgstr "Practice Schedule"
+
+msgid "Documentary answer"
+msgstr "Document-based answer"
+
+msgid "Local generation unavailable. Showing a documentary answer."
+msgstr "Local generation is unavailable. Showing an answer from the practice documents."
+
+msgid "The local model did not return a verifiable answer from the cabinet documents."
+msgstr "The local model did not return a verifiable answer from the practice documents."
+
+msgid "Demonstration prescription"
+msgstr "Demonstration prescription"
+
+#, python-format
+msgid "%(count)s appointment slot available."
+msgid_plural "%(count)s appointment slots available."
+msgstr[0] "%(count)s appointment slot available."
+msgstr[1] "%(count)s appointment slots available."

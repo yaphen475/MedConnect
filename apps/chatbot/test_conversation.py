@@ -76,7 +76,7 @@ class ConversationTests(SimpleTestCase):
         cases = (
             ("fr", "Bonjour, quels sont les horaires?", "Horaires du cabinet"),
             ("fr", "Salut quels sont les horaires ?", "Horaires du cabinet"),
-            ("en", "Hello, when does the practice open?", "Cabinet opening hours"),
+            ("en", "Hello, when does the practice open?", "Practice opening hours"),
         )
         for language, question, title in cases:
             with self.subTest(question=question), override(language), patch(
@@ -129,7 +129,7 @@ class ConversationViewTests(TestCase):
             response = self.client.post(url, {"question": "Bonjour, quels sont les horaires ?"})
             generate.assert_called_once()
         self.assertContains(response, "Réponse prédéfinie")
-        self.assertContains(response, "Générée localement")
+        self.assertContains(response, "Réponse générée localement")
         self.assertContains(response, 'class="chat-sources mt-2"', count=1)
         entries = self.client.session[HISTORY_KEY]
         self.assertEqual([entry["mode"] for entry in entries], ["predefined", "generated"])

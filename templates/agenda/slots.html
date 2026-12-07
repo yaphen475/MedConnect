@@ -9,18 +9,18 @@
     <div>
         <span class="eyebrow">{% trans "Innovation 1 — automatic detection" %}</span>
         <h1>{% trans "Available slots" %}</h1>
-        <p>{% trans "Select a free slot: your request stays « En attente » until the secretary confirms it." %}</p>
+        <p>{% trans "Choose an available slot. Your request stays pending until the secretary confirms it." %}</p>
     </div>
 </section>
 
 <div class="module-toolbar">
     <div class="d-flex flex-wrap align-items-center gap-2">
         {% if previous_day %}
-            <a class="btn btn-sm btn-outline-primary" href="?date={{ previous_day|date:'Y-m-d' }}"><i class="bi bi-chevron-left"></i> {{ previous_day|date:'d/m/Y' }}</a>
+            <a class="btn btn-sm btn-outline-primary" href="?date={{ previous_day|date:'Y-m-d' }}"><i class="bi bi-chevron-left"></i> {{ previous_day|date:"SHORT_DATE_FORMAT" }}</a>
         {% endif %}
-        <strong>{{ day|date:'l d F Y' }}</strong>
+        <strong>{% blocktrans with weekday=day|date:"l" day_label=day|date:"DATE_FORMAT" %}{{ weekday }}, {{ day_label }}{% endblocktrans %}</strong>
         {% if next_day %}
-            <a class="btn btn-sm btn-outline-primary" href="?date={{ next_day|date:'Y-m-d' }}">{{ next_day|date:'d/m/Y' }} <i class="bi bi-chevron-right"></i></a>
+            <a class="btn btn-sm btn-outline-primary" href="?date={{ next_day|date:'Y-m-d' }}">{{ next_day|date:"SHORT_DATE_FORMAT" }} <i class="bi bi-chevron-right"></i></a>
         {% endif %}
     </div>
     <form method="get" class="d-flex gap-2">
@@ -43,7 +43,7 @@
                 {% for slot in slots %}
                     <button class="slot-button" type="submit" name="start_time" value="{{ slot|date:'H:i' }}">
                         <i class="bi bi-clock"></i>
-                        <strong>{{ slot|date:'H:i' }}</strong>
+                        <strong>{{ slot|time:"TIME_FORMAT" }}</strong>
                         <small class="text-secondary">{% trans "Request" %}</small>
                     </button>
                 {% endfor %}
@@ -53,13 +53,13 @@
         <div class="empty-state">
             <i class="bi bi-door-closed"></i>
             <h3>{% trans "Practice closed" %}</h3>
-            <p>{% trans "The practice is open Monday to Friday, 09:00 → 17:00." %}</p>
+            <p>{% trans "The practice is open Monday to Friday, from 9 a.m. to 5 p.m. (Paris time)." %}</p>
         </div>
     {% else %}
         <div class="empty-state">
             <i class="bi bi-calendar-x"></i>
             <h3>{% trans "No slot available" %}</h3>
-            <p>{% trans "All the slots of this day are already confirmed. Please check another day." %}</p>
+            <p>{% trans "There are no available slots for this day. Please choose another date." %}</p>
         </div>
     {% endif %}
 </div>

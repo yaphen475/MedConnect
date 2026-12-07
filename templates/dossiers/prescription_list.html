@@ -29,7 +29,7 @@
                 <div class="module-panel h-100">
                     <div class="d-flex justify-content-between flex-wrap gap-2 mb-2">
                         <strong>{{ prescription.title }}</strong>
-                        <span class="text-secondary small">{{ prescription.issued_date|date:'d/m/Y' }}</span>
+                        <span class="text-secondary small">{{ prescription.issued_date|date:"SHORT_DATE_FORMAT" }}</span>
                     </div>
                     <p class="text-secondary small mb-2">
                         {% blocktrans with patient=prescription.patient doctor=prescription.author.username|default:"—" %}Patient: {{ patient }} · Doctor: {{ doctor }}{% endblocktrans %}

@@ -7,6 +7,7 @@ from apps.messaging.services import allowed_recipients
 
 class ComposeForm(forms.Form):
     recipient = forms.ModelChoiceField(
+        label=_("Recipient"),
         queryset=User.objects.none(),
         error_messages={
             "invalid_choice": _(

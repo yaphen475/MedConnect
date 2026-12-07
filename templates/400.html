@@ -1,0 +1,6 @@
+{% extends "errors/layout.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "400 — Invalid request" %} | MedConnect{% endblock %}
+{% block error_heading %}{% trans "400 — Invalid request" %}{% endblock %}
+{% block error_message %}{% trans "MedConnect could not process this request. Return to the application and try again." %}{% endblock %}

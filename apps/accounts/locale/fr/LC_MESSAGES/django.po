@@ -54,7 +54,7 @@ msgstr "Patients"
 
 #: .\apps\accounts\views.py:25
 msgid "Medical Records"
-msgstr "Dossiers médicaux"
+msgstr "Comptes rendus médicaux"
 
 #: .\apps\accounts\views.py:32
 msgid "Appointment Requests"
@@ -130,14 +130,14 @@ msgstr "Annulé"
 
 #: .\apps\agenda\views.py:62
 msgid "Please choose one of the proposed slots."
-msgstr "Veuillez choisir l'un des créneaux proposés."
+msgstr "Sélectionnez un créneau disponible."
 
 #: .\apps\agenda\views.py:69
 msgid "This slot is no longer available, please pick another one."
 msgstr "Ce créneau n'est plus disponible, veuillez en choisir un autre."
 
 msgid "Invalid appointment cursor."
-msgstr "Curseur de mise à jour des rendez-vous invalide."
+msgstr "Le repère de mise à jour des rendez-vous est invalide."
 
 #: .\apps\agenda\views.py:91
 #, python-format
@@ -250,7 +250,7 @@ msgid "Ouvrez « Mes comptes rendus médicaux ». Vous pouvez y consulter vos pr
 msgstr "Ouvrez « Mes comptes rendus médicaux ». Vous pouvez y consulter vos propres comptes rendus de consultation disponibles."
 
 msgid "Ouvrez « Dossiers médicaux » pour consulter les comptes rendus. L’historique d’une fiche patient présente ses comptes rendus par date de consultation."
-msgstr "Ouvrez « Dossiers médicaux » pour consulter les comptes rendus. L’historique d’une fiche patient présente ses comptes rendus par date de consultation."
+msgstr "Ouvrez « Comptes rendus médicaux » pour consulter les comptes rendus. L’historique d’une fiche patient présente ses comptes rendus par date de consultation."
 
 msgid "Contacter la secrétaire"
 msgstr "Contacter la secrétaire"
@@ -283,7 +283,7 @@ msgid "Je ne peux pas répondre à cette question : l'assistant ne fournit jamai
 msgstr "Je ne peux pas répondre à cette question : l'assistant ne fournit jamais de diagnostic, de conseil médical ni de prescription. Pour un avis médical, contactez votre médecin ou la secrétaire du cabinet."
 
 msgid "D'après la base documentaire du cabinet, voici l'information utile :"
-msgstr "D'après la base documentaire du cabinet, voici l'information utile :"
+msgstr "Voici les informations tirées des documents du cabinet."
 
 msgid "Je n'ai pas trouvé assez d'informations dans les documents du cabinet pour répondre à votre question. Essayez de poser une question précise sur le fonctionnement du cabinet."
 msgstr "Je n'ai pas trouvé assez d'informations dans les documents du cabinet pour répondre à votre question. Essayez de poser une question précise sur le fonctionnement du cabinet."
@@ -358,7 +358,7 @@ msgstr "Nouveau compte rendu médical"
 
 #: .\apps\dossiers\views.py:110
 msgid "Add at least one medication line."
-msgstr "Ajoutez au moins une ligne de médicament."
+msgstr "Ajoutez au moins un médicament."
 
 #: .\apps\dossiers\views.py:119
 msgid "Prescription saved."
@@ -442,7 +442,7 @@ msgstr "Téléphone"
 
 #: .\apps\patients\forms.py:46 .\templates\patients\list.html:35
 msgid "Email"
-msgstr "E-mail"
+msgstr "Courriel"
 
 #: .\apps\patients\forms.py:47 .\templates\patients\detail.html:32
 msgid "Address"
@@ -492,7 +492,7 @@ msgstr "403 — Accès restreint"
 #: .\templates\403.html:14
 #, python-format
 msgid "Your profile (<strong>%(role)s</strong>) is not allowed to open this area."
-msgstr "Votre profil (<strong>%(role)s</strong>) n'est pas autorisé à ouvrir cette zone."
+msgstr "Votre profil (<strong>%(role)s</strong>) ne vous permet pas d’accéder à cette page."
 
 #: .\templates\403.html:17
 msgid "Each role only accesses the data it needs. The technical administrator never sees patient data, medical records or private conversations."
@@ -504,7 +504,7 @@ msgstr "Retour au tableau de bord"
 
 #: .\templates\403.html:23
 msgid "You need to sign in to open this area."
-msgstr "Vous devez vous connecter pour ouvrir cette zone."
+msgstr "Connectez-vous pour accéder à cette page."
 
 #: .\templates\403.html:25 .\templates\accounts\login.html:52
 msgid "Sign in"
@@ -541,7 +541,7 @@ msgstr "Espace de travail"
 
 #: .\templates\accounts\app_layout.html:54 .\templates\modules\layout.html:115
 msgid "Log out"
-msgstr "Se déconnecter"
+msgstr "Déconnexion"
 
 #: .\templates\accounts\base.html:15
 msgid "Switch to English"
@@ -563,7 +563,7 @@ msgstr "%(role_label)s — espace de travail"
 #: .\templates\accounts\dashboard.html:10
 #, python-format
 msgid "Welcome back, %(username)s"
-msgstr "Content de vous revoir, %(username)s"
+msgstr "Bienvenue, %(username)s"
 
 #: .\templates\accounts\dashboard.html:11
 msgid "Access the tools available for your role from one secure place."
@@ -624,13 +624,8 @@ msgstr "Agenda"
 
 #: .\templates\agenda\agenda.html:11
 #, python-format
-msgid "Schedule — %(day_label)s"
-msgstr "Planning — %(day_label)s"
-
-#: .\templates\agenda\agenda.html:12
-#, python-format
-msgid "%(count)s free slot(s) automatically detected for this day."
-msgstr "%(count)s créneau(x) libre(s) détecté(s) automatiquement pour cette journée."
+msgid "Schedule for %(weekday)s, %(day_label)s"
+msgstr "Planning du %(weekday)s %(day_label)s"
 
 #: .\templates\agenda\agenda.html:26 .\templates\agenda\requests.html:5
 #: .\templates\agenda\requests.html:11 .\templates\modules\layout.html:43
@@ -661,12 +656,12 @@ msgstr "Annuler"
 
 #: .\templates\agenda\agenda.html:73
 msgid "No appointment on this day."
-msgstr "Aucun rendez-vous dans la journée."
+msgstr "Aucun rendez-vous prévu à cette date."
 
 #: .\templates\agenda\appointment_form.html:10
 #: .\templates\agenda\requests.html:10
 msgid "Secretary workspace"
-msgstr "Espace secrétaire"
+msgstr "Espace secrétariat"
 
 #: .\templates\agenda\appointment_form.html:12
 msgid "The slot is validated against the opening hours and existing confirmed appointments."
@@ -720,7 +715,7 @@ msgstr "En attente — %(count)s"
 
 #: .\templates\agenda\requests.html:22
 msgid "Requested for"
-msgstr "Demandé pour"
+msgstr "Date souhaitée"
 
 #: .\templates\agenda\requests.html:25
 msgid "Sent on"
@@ -771,8 +766,8 @@ msgid "Available slots"
 msgstr "Créneaux disponibles"
 
 #: .\templates\agenda\slots.html:12
-msgid "Select a free slot: your request stays « En attente » until the secretary confirms it."
-msgstr "Choisissez un créneau libre : votre demande reste « En attente » jusqu'à la confirmation de la secrétaire."
+msgid "Choose an available slot. Your request stays pending until the secretary confirms it."
+msgstr "Choisissez un créneau disponible. Votre demande reste en attente jusqu’à sa confirmation par la secrétaire."
 
 #: .\templates\agenda\slots.html:24
 msgid "Show"
@@ -804,16 +799,16 @@ msgid "Practice closed"
 msgstr "Cabinet fermé"
 
 #: .\templates\agenda\slots.html:51
-msgid "The practice is open Monday to Friday, 09:00 → 17:00."
-msgstr "Le cabinet est ouvert du lundi au vendredi, 9h00 → 17h00."
+msgid "The practice is open Monday to Friday, from 9 a.m. to 5 p.m. (Paris time)."
+msgstr "Le cabinet est ouvert du lundi au vendredi de 9 h à 17 h (heure de Paris)."
 
 #: .\templates\agenda\slots.html:56
 msgid "No slot available"
 msgstr "Aucun créneau disponible"
 
 #: .\templates\agenda\slots.html:57
-msgid "All the slots of this day are already confirmed. Please check another day."
-msgstr "Tous les créneaux de la journée sont déjà confirmés. Veuillez vérifier un autre jour."
+msgid "There are no available slots for this day. Please choose another date."
+msgstr "Aucun créneau n’est disponible ce jour-là. Veuillez choisir une autre date."
 
 #: .\templates\chatbot\chat.html:4
 msgid "Assistant | MedConnect"
@@ -829,7 +824,7 @@ msgstr "Assistant du cabinet"
 
 #: .\templates\chatbot\chat.html:12
 msgid "Answers are built from the cabinet documentary base; the sources used are displayed."
-msgstr "Les réponses sont construites à partir de la base documentaire du cabinet ; les sources utilisées sont affichées."
+msgstr "L’assistant répond à partir des documents du cabinet et indique les sources utilisées."
 
 #: .\templates\chatbot\chat.html:17
 msgid "Clear"
@@ -849,11 +844,11 @@ msgstr "Sources"
 
 #: .\templates\chatbot\chat.html:44
 msgid "Ask the assistant"
-msgstr "Interrogez l'assistant"
+msgstr "Posez une question à l’assistant"
 
 #: .\templates\chatbot\chat.html:45
 msgid "Example questions are on the right — or type your own below."
-msgstr "Des questions d'exemple sont à droite — ou saisissez la vôtre ci-dessous."
+msgstr "Choisissez un exemple ou saisissez votre question ci-dessous."
 
 #: .\templates\chatbot\chat.html:54
 msgid "Your question…"
@@ -865,7 +860,7 @@ msgstr "Envoyer"
 
 #: .\templates\chatbot\chat.html:64
 msgid "Example questions"
-msgstr "Questions d'exemple"
+msgstr "Exemples de questions"
 
 #: .\templates\chatbot\chat.html:78
 msgid "The assistant never gives a diagnosis or a prescription and does not replace a health professional."
@@ -915,7 +910,7 @@ msgstr "Supprimer"
 
 #: .\templates\dossiers\history.html:36
 msgid "No consultation recorded for this patient."
-msgstr "Aucune consultation enregistrée pour ce patient."
+msgstr "Aucun compte rendu pour ce patient."
 
 #: .\templates\dossiers\history.html:52
 msgid "No prescription for this patient."
@@ -929,12 +924,12 @@ msgid "Doctor workspace"
 msgstr "Espace médecin"
 
 #: .\templates\dossiers\prescription_form.html:12
-msgid "Prescription of demonstration — no medical value."
-msgstr "Ordonnance de démonstration — sans valeur médicale."
+msgid "Demonstration prescription with no medical value."
+msgstr "Ordonnance de démonstration sans valeur médicale."
 
 #: .\templates\dossiers\prescription_form.html:33
-msgid "Medication lines"
-msgstr "Lignes de médicaments"
+msgid "Medications"
+msgstr "Médicaments"
 
 #: .\templates\dossiers\prescription_list.html:4
 msgid "Prescriptions | MedConnect"
@@ -960,7 +955,7 @@ msgstr "Patient : %(patient)s · Médecin : %(doctor)s"
 
 #: .\templates\dossiers\prescription_list.html:41
 msgid "No line."
-msgstr "Aucune ligne."
+msgstr "Aucun médicament indiqué."
 
 #: .\templates\dossiers\prescription_list.html:51
 msgid "No prescription"
@@ -980,11 +975,11 @@ msgstr "Le compte rendu est rattaché au patient sélectionné et daté."
 
 #: .\templates\dossiers\reports.html:4
 msgid "Medical records | MedConnect"
-msgstr "Dossiers médicaux | MedConnect"
+msgstr "Comptes rendus médicaux | MedConnect"
 
 #: .\templates\dossiers\reports.html:5 .\templates\modules\layout.html:60
 msgid "Medical records"
-msgstr "Dossiers médicaux"
+msgstr "Comptes rendus médicaux"
 
 #: .\templates\dossiers\reports.html:11
 msgid "Medical reports"
@@ -995,12 +990,12 @@ msgid "My medical reports"
 msgstr "Mes comptes rendus médicaux"
 
 #: .\templates\dossiers\reports.html:14
-msgid "Comptes rendus of every consultation — hidden from the secretary."
-msgstr "Comptes rendus de chaque consultation — masqués à la secrétaire."
+msgid "Review the practice’s consultation reports."
+msgstr "Consultez les comptes rendus de consultation du cabinet."
 
 #: .\templates\dossiers\reports.html:16
-msgid "Your own consultations, in chronological order."
-msgstr "Vos propres consultations, dans l'ordre chronologique."
+msgid "Your consultation reports, in chronological order."
+msgstr "Vos comptes rendus de consultation, par ordre chronologique."
 
 #: .\templates\dossiers\reports.html:51
 msgid "History"
@@ -1119,7 +1114,7 @@ msgstr "Fiche patient"
 
 #: .\templates\patients\detail.html:13
 msgid "No email"
-msgstr "Aucun e-mail"
+msgstr "Aucun courriel"
 
 #: .\templates\patients\detail.html:14
 msgid "No phone"
@@ -1143,7 +1138,7 @@ msgstr "Compte lié"
 
 #: .\templates\patients\detail.html:43
 msgid "No account yet"
-msgstr "Aucun compte encore"
+msgstr "Aucun compte pour le moment"
 
 #: .\templates\patients\detail.html:49
 msgid "Medical"
@@ -1170,8 +1165,8 @@ msgid "Medical information is not part of your profile."
 msgstr "Les informations médicales ne font pas partie de votre profil."
 
 #: .\templates\patients\form.html:12
-msgid "Administrative fields are mandatory for the follow-up of the patient."
-msgstr "Les champs administratifs sont obligatoires pour le suivi du patient."
+msgid "Enter the patient’s administrative information."
+msgstr "Renseignez les informations administratives du patient."
 
 #: .\templates\patients\form.html:25
 msgid "Administrative information"
@@ -1187,7 +1182,7 @@ msgstr "Patients | MedConnect"
 
 #: .\templates\patients\list.html:11
 msgid "Patient files"
-msgstr "Fiches patients"
+msgstr "Fiches des patients"
 
 #: .\templates\patients\list.html:14
 msgid "Full access: administrative and medical information."
@@ -1317,7 +1312,7 @@ msgid "Select language"
 msgstr "Choisir la langue"
 
 msgid "Generated locally"
-msgstr "Générée localement"
+msgstr "Réponse générée localement"
 
 msgid "Predefined reply"
 msgstr "Réponse prédéfinie"
@@ -1344,7 +1339,7 @@ msgid "Documentary answer"
 msgstr "Réponse documentaire"
 
 msgid "Local generation unavailable. Showing a documentary answer."
-msgstr "Génération locale indisponible. Affichage d’une réponse documentaire."
+msgstr "Génération locale indisponible. Réponse tirée des documents du cabinet."
 
 msgid "The local model did not return a verifiable answer from the cabinet documents."
 msgstr "Le modèle local n’a pas fourni de réponse vérifiable à partir des documents du cabinet."
@@ -1408,3 +1403,42 @@ msgstr "Consulter vos comptes rendus médicaux disponibles."
 
 msgid "Review your available prescriptions."
 msgstr "Consulter vos ordonnances disponibles."
+
+msgid "Demonstration prescription"
+msgstr "Ordonnance de démonstration"
+
+msgid "Invalid message cursor."
+msgstr "Le repère de mise à jour des messages est invalide."
+
+msgid "%(weekday)s, %(day_label)s"
+msgstr "%(weekday)s %(day_label)s"
+
+msgid "400 — Invalid request"
+msgstr "400 — Requête invalide"
+
+msgid "MedConnect could not process this request. Return to the application and try again."
+msgstr "MedConnect n’a pas pu traiter votre demande. Revenez dans l’application et réessayez."
+
+msgid "Form submission blocked"
+msgstr "Envoi du formulaire bloqué"
+
+msgid "MedConnect could not verify this form submission. Open the form again and retry."
+msgstr "MedConnect n’a pas pu vérifier l’envoi de ce formulaire. Ouvrez-le à nouveau et réessayez."
+
+msgid "404 — Page not found"
+msgstr "404 — Page introuvable"
+
+msgid "Check the address or return to the application."
+msgstr "Vérifiez l’adresse ou revenez dans l’application."
+
+msgid "500 — Server error"
+msgstr "500 — Erreur du serveur"
+
+msgid "MedConnect could not complete your request. Please try again later."
+msgstr "MedConnect n’a pas pu traiter votre demande. Veuillez réessayer plus tard."
+
+#, python-format
+msgid "%(count)s appointment slot available."
+msgid_plural "%(count)s appointment slots available."
+msgstr[0] "%(count)s créneau disponible."
+msgstr[1] "%(count)s créneaux disponibles."

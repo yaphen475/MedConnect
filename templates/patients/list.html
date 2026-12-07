@@ -7,7 +7,7 @@
 {% block module_content %}
 <section class="dashboard-heading">
     <div>
-        <span class="eyebrow">{{ navigation_role_label }} {% trans "workspace" %}</span>
+        <span class="eyebrow">{% if show_medical %}{% trans "Doctor workspace" %}{% else %}{% trans "Secretary workspace" %}{% endif %}</span>
         <h1>{% trans "Patient files" %}</h1>
         <p>
             {% if show_medical %}

@@ -41,7 +41,7 @@
                                     <span class="text-secondary">{% trans "No message yet" %}</span>
                                 {% endif %}
                             </td>
-                            <td>{% if last %}{{ last.sent_at|date:'d/m H:i' }}{% else %}—{% endif %}</td>
+                            <td>{{ last.sent_at|date:"SHORT_DATETIME_FORMAT"|default:"—" }}</td>
                             <td class="text-end">
                                 <a class="btn btn-sm btn-outline-primary" href="{% url 'messaging:thread' conversation.pk %}">{% trans "Open" %}</a>
                             </td>

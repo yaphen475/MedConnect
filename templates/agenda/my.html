@@ -28,8 +28,8 @@
             <tbody>
                 {% for appointment in appointments %}
                     <tr>
-                        <td>{{ appointment.date|date:'d/m/Y' }}</td>
-                        <td>{{ appointment.start_time|date:'H:i' }}</td>
+                        <td>{{ appointment.date|date:"SHORT_DATE_FORMAT" }}</td>
+                        <td>{{ appointment.start_time|time:"TIME_FORMAT" }}</td>
                         <td>
                             {% if not appointment.requested_by_id or appointment.requested_by_id == user.pk %}
                                 {{ appointment.motif|default:"—" }}

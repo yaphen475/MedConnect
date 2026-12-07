@@ -418,7 +418,12 @@ class UserManagementTests(TestCase):
         for lang, title, inactive, success, access_error in cases:
             with self.subTest(lang=lang):
                 self.client.cookies["django_language"] = lang
-                self.assertContains(self.client.get(self.create_url), title)
+                response = self.client.get(self.create_url)
+                self.assertContains(response, title)
+                self.assertEqual(
+                    str(response.context["form"].fields["username"].label),
+                    "Username" if lang == "en" else "Identifiant",
+                )
                 self.assertContains(self.client.get(self.users_url), f">{inactive}</span>")
                 self.assertContains(
                     self.client.post(self.create_url, self.creation_data(f"language_{lang}"), follow=True),

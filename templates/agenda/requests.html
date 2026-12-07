@@ -28,9 +28,9 @@
             <tbody>
                 {% for appointment in pending %}
                     <tr>
-                        <td class="fw-semibold">{{ appointment.date|date:'d/m/Y' }} — {{ appointment.start_time|date:'H:i' }}</td>
+                        <td class="fw-semibold">{{ appointment.date|date:"SHORT_DATE_FORMAT" }} — {{ appointment.start_time|time:"TIME_FORMAT" }}</td>
                         <td>{{ appointment.patient }}</td>
-                        <td>{{ appointment.created_at|date:'d/m/Y H:i' }}</td>
+                        <td>{{ appointment.created_at|date:"SHORT_DATETIME_FORMAT" }}</td>
                         <td class="text-end text-nowrap">
                             <form method="post" action="{% url 'agenda:confirm' appointment.pk %}" class="d-inline">
                                 {% csrf_token %}
@@ -67,7 +67,7 @@
             <tbody>
                 {% for appointment in processed %}
                     <tr>
-                        <td>{{ appointment.date|date:'d/m/Y' }} — {{ appointment.start_time|date:'H:i' }}</td>
+                        <td>{{ appointment.date|date:"SHORT_DATE_FORMAT" }} — {{ appointment.start_time|time:"TIME_FORMAT" }}</td>
                         <td>{{ appointment.patient }}</td>
                         <td>
                             {% if appointment.status == 'CONFIRME' %}

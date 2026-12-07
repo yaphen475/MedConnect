@@ -242,7 +242,7 @@ class DashboardTests(TestCase):
                 with self.subTest(role=user.role, language=language):
                     self.client.cookies["django_language"] = language
                     response = self.get_dashboard()
-                    greeting = "Welcome back" if language == "en" else "Content de vous revoir"
+                    greeting = "Welcome back" if language == "en" else "Bienvenue"
                     self.assertContains(response, f"{greeting}, {user.username}")
                     for label in labels:
                         self.assertContains(response, label)

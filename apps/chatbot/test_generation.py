@@ -16,7 +16,7 @@ CONTACT_EN = (
     "In “Messaging”, choose “New message”, select a secretary from the available "
     "recipients, and send your message."
 )
-REPORTS_FR = "Ouvrez « Dossiers médicaux » pour consulter les comptes rendus."
+REPORTS_FR = "Ouvrez « Comptes rendus médicaux » pour consulter les comptes rendus."
 PRESCRIPTIONS_EN = "Open “My prescriptions” in your patient workspace."
 
 
@@ -41,7 +41,7 @@ class GenerationTests(SimpleTestCase):
         self.assertEqual(result["mode"], "generated")
         self.assertEqual(result["text"], f"{HOURS_EN} {CONTACT_EN}")
         self.assertNotIn("30-minute", result["text"])
-        self.assertEqual(result["sources"], ["Cabinet opening hours", "Contact the secretary"])
+        self.assertEqual(result["sources"], ["Practice opening hours", "Contact the secretary"])
 
     def test_french_doctor_receives_only_the_doctor_passage(self):
         question = "Où consulter les comptes rendus médicaux ?"
@@ -215,7 +215,7 @@ class OllamaAdapterTests(SimpleTestCase):
 
     def test_posts_structured_chat_to_a_numeric_loopback_address(self):
         question = "What are the opening hours?"
-        passages = [{"id": "horaires", "title": "Cabinet opening hours", "content": HOURS_EN}]
+        passages = [{"id": "horaires", "title": "Practice opening hours", "content": HOURS_EN}]
         result = generator.generate(
             question=question, language="en", role=User.Role.PATIENT, passages=passages
         )
@@ -237,7 +237,7 @@ class OllamaAdapterTests(SimpleTestCase):
             "question": question,
             "language": "en",
             "role": "PATIENT",
-            "sentences": [{"ref": "horaires:1", "title": "Cabinet opening hours", "text": HOURS_EN}],
+            "sentences": [{"ref": "horaires:1", "title": "Practice opening hours", "text": HOURS_EN}],
         })
         self.assertEqual(result, selection("horaires:1"))
         self.conn.close.assert_called_once()
@@ -328,17 +328,17 @@ class GenerationViewTests(TestCase):
             run.return_value = selection("horaires:1")
             response = self.client.post(url, {"question": "When do you open?"})
             self.assertContains(response, "Generated locally")
-            self.assertContains(response, "Cabinet opening hours")
+            self.assertContains(response, "Practice opening hours")
 
             self.client.cookies["django_language"] = "fr"
             run.side_effect = generator.GenerationUnavailable
             response = self.client.post(url, {"question": "À quelle heure ouvrez-vous ?"})
 
-        self.assertContains(response, "Générée localement")
+        self.assertContains(response, "Réponse générée localement")
         self.assertContains(response, "Génération locale indisponible")
         self.assertContains(response, HOURS_FR)
         history = self.client.session[HISTORY_KEY]
         self.assertEqual([entry["mode"] for entry in history], ["generated", "documentary_fallback"])
         self.assertEqual(history[0]["answer"], HOURS_EN)
-        self.assertEqual(history[0]["sources"], ["Cabinet opening hours"])
+        self.assertEqual(history[0]["sources"], ["Practice opening hours"])
         self.assertEqual(history[1]["sources"], ["Horaires du cabinet"])

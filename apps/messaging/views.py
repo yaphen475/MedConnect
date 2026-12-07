@@ -2,8 +2,9 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils import timezone
+from django.utils import formats, timezone
 from django.utils.translation import gettext as _
+from django.utils.translation import get_language, override
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_GET, require_POST
 
@@ -87,9 +88,10 @@ def thread_events(request, pk):
         if cursor < 0:
             raise ValueError
     except (TypeError, ValueError):
-        return HttpResponseBadRequest("Invalid message cursor.")
+        return HttpResponseBadRequest(_("Invalid message cursor."))
 
     viewer_id = request.user.pk
+    language = get_language()
     visible_messages = conversation.messages.filter(
         conversation__participants__pk=viewer_id
     )
@@ -107,15 +109,17 @@ def thread_events(request, pk):
         events = []
         for message in new_messages:
             cursor = message.pk
+            with override(language):
+                sent_at = formats.date_format(
+                    timezone.localtime(message.sent_at), "SHORT_DATETIME_FORMAT"
+                )
             events.append(
                 (
                     {
                         "id": message.pk,
                         "sender_id": message.sender_id,
                         "sender": message.sender.username,
-                        "sent_at": timezone.localtime(message.sent_at).strftime(
-                            "%d/%m/%Y %H:%M"
-                        ),
+                        "sent_at": sent_at,
                         "body": message.body,
                     },
                     "message",

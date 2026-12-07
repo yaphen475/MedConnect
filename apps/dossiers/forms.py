@@ -50,6 +50,8 @@ class PrescriptionForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if self.instance.pk is None:
+            self.initial.setdefault("title", _("Demonstration prescription"))
         self.fields["patient"].queryset = Patient.objects.all()
         self.fields["patient"].widget.attrs.setdefault("class", "form-select")
         for name in ("issued_date", "title", "notes"):

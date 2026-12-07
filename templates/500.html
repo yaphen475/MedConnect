@@ -1,0 +1,6 @@
+{% extends "errors/layout.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "500 — Server error" %} | MedConnect{% endblock %}
+{% block error_heading %}{% trans "500 — Server error" %}{% endblock %}
+{% block error_message %}{% trans "MedConnect could not complete your request. Please try again later." %}{% endblock %}

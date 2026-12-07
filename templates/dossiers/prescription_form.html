@@ -9,7 +9,7 @@
     <div>
         <span class="eyebrow">{% trans "Doctor workspace" %}</span>
         <h1>{{ title }}</h1>
-        <p>{% trans "Prescription of demonstration — no medical value." %}</p>
+        <p>{% trans "Demonstration prescription with no medical value." %}</p>
     </div>
 </section>
 
@@ -30,7 +30,7 @@
     </div>
 
     <div class="module-panel mb-4">
-        <h2 class="h5 mb-3">{% trans "Medication lines" %}</h2>
+        <h2 class="h5 mb-3">{% trans "Medications" %}</h2>
         {{ formset.management_form }}
         {% if formset.non_form_errors %}<div class="alert alert-danger">{{ formset.non_form_errors }}</div>{% endif %}
         <div class="row g-3">

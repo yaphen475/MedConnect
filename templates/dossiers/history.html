@@ -27,7 +27,7 @@
                     {{ report.title }}
                     {% if report.voided_at %}<span class="badge bg-warning text-dark">{% trans "Voided" %}</span>{% endif %}
                 </strong>
-                <span class="text-secondary small">{{ report.consultation_date|date:'d/m/Y' }} · {{ report.author.username|default:"" }}</span>
+                <span class="text-secondary small">{{ report.consultation_date|date:"SHORT_DATE_FORMAT" }} · {{ report.author.username|default:"" }}</span>
             </div>
             <p class="mb-2 mt-2" style="white-space: pre-wrap;">{{ report.content }}</p>
             {% if report.voided_at %}
@@ -59,7 +59,7 @@
     <h2 class="h5 mb-3"><i class="bi bi-capsule me-2"></i>{% trans "Prescriptions" %}</h2>
     {% for prescription in prescriptions %}
         <div class="mb-3">
-            <strong>{{ prescription.issued_date|date:'d/m/Y' }}</strong> — {{ prescription.title }}
+            <strong>{{ prescription.issued_date|date:"SHORT_DATE_FORMAT" }}</strong> — {{ prescription.title }}
             <ul class="mb-0">
                 {% for item in prescription.items.all %}
                     <li>{{ item.medication }}{% if item.dosage %} — {{ item.dosage }}{% endif %}{% if item.instructions %} <span class="text-secondary">({{ item.instructions }})</span>{% endif %}</li>

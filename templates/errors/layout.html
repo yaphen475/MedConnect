@@ -1,0 +1,22 @@
+{% extends "accounts/base.html" %}
+{% load static i18n %}
+
+{% block extra_styles %}
+    <link href="{% static 'css/modules.css' %}?v=ui-contrast" rel="stylesheet">
+{% endblock %}
+
+{% block language_switcher %}{% if request %}{{ block.super }}{% endif %}{% endblock %}
+
+{% block content %}
+<main class="access-denied d-flex align-items-center justify-content-center min-vh-100 p-3">
+    <div class="module-panel text-center" style="max-width: 32rem;">
+        <h1 class="h4">{% block error_heading %}{% endblock %}</h1>
+        <p class="text-secondary mb-4">{% block error_message %}{% endblock %}</p>
+        {% if user.is_authenticated %}
+            <a class="btn btn-primary" href="{% url 'accounts:dashboard' %}">{% trans "Back to dashboard" %}</a>
+        {% else %}
+            <a class="btn btn-primary" href="{% url 'accounts:login' %}">{% trans "Sign in" %}</a>
+        {% endif %}
+    </div>
+</main>
+{% endblock %}
