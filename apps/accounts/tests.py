@@ -1,8 +1,10 @@
 import os
 from io import StringIO
+from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.contrib.staticfiles import finders
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
@@ -86,6 +88,31 @@ class AuthenticationTests(TestCase):
         response = self.client.get(reverse("accounts:login"))
 
         self.assertNotIn("role", response.context["form"].fields)
+
+    def test_login_and_dashboard_load_bootstrap_and_icons_locally(self):
+        login = self.client.get(reverse("accounts:login"))
+        self.client.force_login(self.user)
+        dashboard = self.client.get(reverse("accounts:dashboard"), HTTP_ACCEPT_LANGUAGE="fr")
+        for asset in (
+            "vendor/bootstrap-5.3.3/bootstrap.min.css",
+            "vendor/bootstrap-5.3.3/bootstrap.bundle.min.js",
+            "vendor/bootstrap-icons-1.11.3/bootstrap-icons.min.css",
+        ):
+            with self.subTest(asset=asset):
+                self.assertIsNotNone(finders.find(asset))
+                self.assertContains(login, f'"/static/{asset}"')
+                self.assertContains(dashboard, f'"/static/{asset}"')
+        self.assertNotContains(login, "cdn.jsdelivr.net")
+        self.assertNotContains(dashboard, "cdn.jsdelivr.net")
+
+    def test_bootstrap_icons_stylesheet_has_local_font_files(self):
+        css_path = Path(finders.find("vendor/bootstrap-icons-1.11.3/bootstrap-icons.min.css"))
+        stylesheet = css_path.read_text(encoding="utf-8")
+        for extension, signature in (("woff2", b"wOF2"), ("woff", b"wOFF")):
+            with self.subTest(extension=extension):
+                font = f"fonts/bootstrap-icons.{extension}"
+                self.assertIn(f"{font}?", stylesheet)
+                self.assertEqual((css_path.parent / font).read_bytes()[:4], signature)
 
     def test_language_switcher_is_visible_on_login_and_dashboard(self):
         login_response = self.client.get(reverse("accounts:login"))

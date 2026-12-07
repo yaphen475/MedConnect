@@ -5,20 +5,9 @@ dashboard base (US-01, US-22) delivered in commit `5402eb1`.
 
 ## Quick start
 
-```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python manage.py migrate
-$env:MEDCONNECT_DEMO_PASSWORD = "MedConnect2026!"
-python manage.py seed_demo_users
-python manage.py runserver
-```
+Follow the [Windows offline demonstration guide](OFFLINE_DEMO.md) to prepare the database, set a private password, and start MedConnect. The demo accounts are `admin_demo`, `doctor_demo`, `secretary_demo`, and `patient_demo`.
 
-Demo accounts: `admin_demo`, `doctor_demo`, `secretary_demo`, `patient_demo`
-(password above, development only).
-
-Run the whole test suite (72 tests, includes the accounts suite):
+Run the whole test suite.
 
 ```powershell
 python manage.py test

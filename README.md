@@ -2,6 +2,8 @@
 
 MedConnect is a modular Django 5.2 LTS application using SQLite and Django Templates.
 
+For a complete four-role rehearsal, see the [Windows offline demonstration guide](docs/OFFLINE_DEMO.md).
+
 ## Setup
 
 ```powershell
@@ -13,11 +15,17 @@ python manage.py migrate
 
 ## Development demo users
 
-Set a development-only password and create the four demo accounts:
+Enter a development-only password to create or reset the four demo accounts:
 
 ```powershell
-$env:MEDCONNECT_DEMO_PASSWORD = "<development-password>"
-python manage.py seed_demo_users
+$demoPassword = Read-Host "Demo account password" -AsSecureString
+try {
+    $env:MEDCONNECT_DEMO_PASSWORD = [System.Net.NetworkCredential]::new('', $demoPassword).Password
+    python manage.py seed_demo_users
+} finally {
+    Remove-Item Env:\MEDCONNECT_DEMO_PASSWORD -ErrorAction SilentlyContinue
+    $demoPassword.Dispose()
+}
 ```
 
 The command creates `admin_demo`, `doctor_demo`, `secretary_demo`, and `patient_demo`. It only runs when `DEBUG=True` and never grants staff or superuser status.
@@ -63,7 +71,7 @@ The endpoint accepts `127.0.0.1`, `localhost` (mapped to IPv4 loopback), or `[::
 
 Django logs failure categories such as `timeout`, `invalid_selection_json`, and `unknown_sentence_ref`. The logs contain category names only. If a cold CPU start hits the socket timeout, set `$env:MEDCONNECT_OLLAMA_TIMEOUT = "60"` and restart Django.
 
-For an offline demonstration, finish the model pull and Python setup before disconnecting. Open the Assistant from a signed-in demo account, then try “When does the practice open?” and “À quelle heure ouvrez-vous ?” with the corresponding UI languages. Verify that **Generated locally** appears with the opening-hours source. Try a two-topic question and a medical refusal. Stop Ollama and repeat a supported question to verify the **documentary fallback** label. A fully styled demo in a fresh offline browser also requires local copies of the shared Bootstrap and icon assets, which the base layout currently loads from a CDN.
+For an offline demonstration, finish the model pull and Python setup before disconnecting. Open the Assistant from a signed-in demo account, then try “When does the practice open?” and “À quelle heure ouvrez-vous ?” with the corresponding UI languages. Verify that **Generated locally** appears with the opening-hours source. Try a two-topic question and a medical refusal. Stop Ollama and repeat a supported question to verify the **documentary fallback** label. Django serves Bootstrap, Bootstrap Icons, and the icon fonts from the repository’s static files.
 
 To return to FAQ mode, stop Django with Ctrl+C and restart it in the same terminal with generation disabled. The model stays available for later use.
 
@@ -84,6 +92,8 @@ npm.cmd run build:css
 ```
 
 Use `npm.cmd run watch:css` during development to rebuild automatically. On macOS and Linux, use `npm` in place of `npm.cmd` in these commands. Include `static/css/accounts.css` and `static/css/modules.css` with their SCSS changes. Django serves these generated files at the existing paths, so running the app requires only the Python setup above.
+
+The upstream Bootstrap 5.3.3 stylesheet and JavaScript bundle, and Bootstrap Icons 1.11.3 stylesheet and fonts, are distributed with their MIT notices in [`static/vendor/`](static/vendor/). The Bootstrap directory also includes the notice for Popper 2.11.8. The SCSS build compiles MedConnect’s styles independently of these files.
 
 ## Live updates
 
